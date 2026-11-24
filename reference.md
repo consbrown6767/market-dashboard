@@ -875,6 +875,13 @@ Alpaca option trade bars, Mar 2024 to Nov 2026: 91 trades, +$18,854 on $1,000 ea
 (Broadcom Nov 2024, Oracle Apr 2024 and Sep 2025) made +$19,543 and the other 88 lost $689. Median −75%, 41 lost 90%+;
 average +21% with a 95% range of −14% to +58%: fails. NVIDIA lost $3,916 over 7 trades. Bull-market sample only. Not live.
 
+### Also tested: megacap crash ladder (2026-11-24, failed; `docs/megacap-crash-ladder/`)
+The owner's idea: a $500B+ company 25% below its 30-day high → equal amounts of at-the-money calls at 1, 2, 3 and 6 months,
+all sold when the stock is 15% above entry. 15 cases since Jan 2024 (14 priced, 5 still open); long calls priced by Black-Scholes
+at the stock's own short-dated implied volatility (real 1-month trades within ±25%). Ladder −$1,010 on $1,000 a case vs the
+stock +$347; finished cases about even (+$1,181 vs +$1,122). Quick rebounds (Micron, AMD, Broadcom, NVIDIA Aug 2024) won;
+Oracle twice and Intel twice lost 64-100%. Anecdotes, not evidence. Not live.
+
 ### Live paper record (from 2026-11-13; `docs/paper-record/`)
 Nothing traded. Three rules, version 1, fixed in `docs/paper-record/PLAN.md`: **leveraged trend** (SSO while SPY > its
 200-day average, else T-bills, traded at the next close), **10-month trend** (SPY while above its 10-month-end average,
@@ -1051,6 +1058,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-11-24:** megacap crash ladder tested: too few cases, the ladder lost money (`collectors/crash_ladder.py`, `docs/megacap-crash-ladder/`).
 - **2026-11-24:** buying calls on corrections in the top 20 stocks tested and failed (`collectors/correction_calls.py`, `docs/correction-calls/`).
 - **2026-11-17:** the dashboard opens from any device on the home Wi-Fi (http://Connors-Macbook-Pro-2.local:8765); edits stay Mac-only. README front page for GitHub visitors.
 - **2026-11-16 (evening):** the signal stack tested and failed (`collectors/signal_stack.py`, `docs/signal-stack/`).

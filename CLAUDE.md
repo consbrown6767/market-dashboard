@@ -93,6 +93,7 @@ the roadmap's step 3 or 4 needs the owner's OK before building.
   weights, S&P 500, 2017-2026; lost to SPY and to equal amounts. Stage 2 (company accounts via SEC EDGAR) is unbuilt and
   needs a contact email from the owner: never send theirs without being told to.
 - Calls on corrections in the top 20 stocks (tested 2026-11-24, failed): `collectors/correction_calls.py`, `docs/correction-calls/`.
+- Megacap crash ladder (tested 2026-11-24, 15 cases, lost money): `collectors/crash_ladder.py`, `docs/megacap-crash-ladder/`.
 - Polymarket long-shot bias (tested 2026-11-16, failed): `collectors/poly_bias.py`, `docs/polymarket-bias/`. A rerun must use
   only markets first seen after 2026-11-16.
 - Live paper record (from 2026-11-13, owner's OK): `collectors/paper_record.py` (job `paper`, weekdays 09:10/16:40/20:40),
