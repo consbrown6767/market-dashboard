@@ -112,6 +112,11 @@
      "idea": "What quant funds do: combine many weak published signals (momentum, reversal, low risk, trading activity, calendar, earnings, options) on S&P 500 stocks, each pointed the way its paper says, with equal weights.",
      "result": "2017-2026: the top fifth of stocks made 9.7% to 10.5% a year against SPY's 15.0% and 12.1% for every stock in equal amounts. The long-short version lost about 5% a year.",
      "lesson": "Signals favouring smaller, less-traded stocks were badly wrong while the giants led. Crash protection pointed the right way for the fifth time. Company-accounts signals weren't tested.",
-     "doc": "docs/signal-stack/README.md"}
+     "doc": "docs/signal-stack/README.md"},
+    {"id": "correction-calls", "date": "2026-11-24", "name": "Buying calls on corrections in the 20 biggest stocks", "area": "Options", "versions": 1, "verdict": "failed",
+     "idea": "The owner's idea after NVIDIA's 31% bounce: when a top-20 stock falls 10% below its 3-month high, buy an at-the-money call and hold (rolling monthly) until the stock is back at that high.",
+     "result": "91 trades, Mar 2024 to Nov 2026: +$18,854 on $1,000 a trade against +$5,640 for the stock, but three trades made all of it and the other 88 lost $689. Median trade -75%; 41 lost 90% or more. Average +21%, range -14% to +58%.",
+     "lesson": "A lottery, not an edge: monthly calls die when a recovery takes more than a month. NVIDIA itself lost money on 7 trades. Tested only in a bull market.",
+     "doc": "docs/correction-calls/README.md"}
   ]
 }

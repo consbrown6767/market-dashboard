@@ -1,6 +1,6 @@
 # Market Dashboard: the complete reference
 
-*Last updated 2026-11-17 by Claude. One place for everything about this project: what it is, the data,
+*Last updated 2026-11-24 by Claude. One place for everything about this project: what it is, the data,
 the prediction models, the research, the political game machine, how it all runs, and the rules agreed
 along the way. What changed and when is in the change log (section 17). The plan from here is in
 `docs/ROADMAP.md`.*
@@ -868,6 +868,13 @@ and earnings drift (t 2.0) pointed the right way; the "less-traded stocks do bet
 Three plan changes logged before results; the original-rule results were also seen (a crashed rerun) and fail the same way.
 Company-accounts signals not tested (needs SEC EDGAR and a contact email). Not live.
 
+### Also tested: calls on corrections in the 20 biggest stocks (2026-11-24, failed; `docs/correction-calls/`)
+The owner's idea: when a top-20 stock by market value closes 10% below its 63-day high, buy a ~40-day at-the-money call
+(rolled at 7 days left) and hold until the stock is back at that high, giving up after 6 months; 1.5% cost each way.
+Alpaca option trade bars, Mar 2024 to Nov 2026: 91 trades, +$18,854 on $1,000 each vs +$5,640 for the stock, but three trades
+(Broadcom Nov 2024, Oracle Apr 2024 and Sep 2025) made +$19,543 and the other 88 lost $689. Median −75%, 41 lost 90%+;
+average +21% with a 95% range of −14% to +58%: fails. NVIDIA lost $3,916 over 7 trades. Bull-market sample only. Not live.
+
 ### Live paper record (from 2026-11-13; `docs/paper-record/`)
 Nothing traded. Three rules, version 1, fixed in `docs/paper-record/PLAN.md`: **leveraged trend** (SSO while SPY > its
 200-day average, else T-bills, traded at the next close), **10-month trend** (SPY while above its 10-month-end average,
@@ -1044,6 +1051,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-11-24:** buying calls on corrections in the top 20 stocks tested and failed (`collectors/correction_calls.py`, `docs/correction-calls/`).
 - **2026-11-17:** the dashboard opens from any device on the home Wi-Fi (http://Connors-Macbook-Pro-2.local:8765); edits stay Mac-only. README front page for GitHub visitors.
 - **2026-11-16 (evening):** the signal stack tested and failed (`collectors/signal_stack.py`, `docs/signal-stack/`).
 - **2026-11-16 (evening):** economy gauges on the Today tab and the new daily job `gauges` (`collectors/macro_gauges.py`, FRED series into `macro_series` with source `fred-gauges`).
