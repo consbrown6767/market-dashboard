@@ -11,7 +11,14 @@ Rules (fixed before running):
 Real traded prices only: option_bars_daily (Feb 2024 to Nov 17 2026), then Alpaca's daily option bars fetched
 live for the days after (contract list from alpaca_contracts). Nothing fetched is stored.
 
-    nvda_otm_calls.py
+    nvda_otm_calls.py               # hold to expiry
+    nvda_otm_calls.py --bracket 0.2 # sell when the call is 20% up or 20% down (owner's follow-up)
+
+Bracket version: from the day after buying, each day's option high/low is checked against +/-20% of the price
+paid before costs. A take-profit fills at the target (or the open, if it opened above); a stop fills at the stop
+(or the open, if it opened below). If both are touched on the same day, the stop is assumed to come first
+(the cautious choice, since daily bars don't show the order). 3% cost on the sale. Untouched calls are held to
+expiry as before.
 """
 
 from __future__ import annotations
@@ -31,14 +38,41 @@ OUT = Path.home() / "MarketData" / "nvda_otm_calls"
 SYM, LOOK, FALL, OTM, DTE, DTE_LO, DTE_HI, STAKE, COST = "NVDA", 20, 0.20, 1.20, 30, 25, 40, 100.0, 0.03
 
 
+BRACKET = float(sys.argv[sys.argv.index("--bracket") + 1]) if "--bracket" in sys.argv else None
+_ohlc: dict[str, dict[str, tuple]] = {}
+
+
 def live_bars(symbols: list[str], start: str) -> dict[str, dict[str, float]]:
-    """Daily option bars from Alpaca (not stored): {contract: {date: vwap or close}}."""
+    """Daily option bars from Alpaca (not stored): {contract: {date: vwap or close}}. Keeps open/high/low too."""
     keys, out = load_keys(), {}
     for i in range(0, len(symbols), 50):
         b = alpaca(ALPACA_DATA, "/v1beta1/options/bars", keys, symbols=",".join(symbols[i:i + 50]), timeframe="1Day", start=start, limit=10000)
         for sym, bars in (b.get("bars") or {}).items():
             out[sym] = {x["t"][:10]: (x.get("vw") or x["c"]) for x in bars}
+            _ohlc.setdefault(sym, {}).update({x["t"][:10]: (x["o"], x["h"], x["l"], x["c"]) for x in bars})
     return out
+
+
+def daily_ohlc(db, contract: str, after: str, opt_last: str) -> list[tuple]:
+    """(date, open, high, low) for each day after `after`: stored history, then fetched live."""
+    rows = db.execute("SELECT date, open, high, low FROM option_bars_daily WHERE symbol=? AND date>? ORDER BY date",
+                      (contract, after)).fetchall()
+    if not _ohlc.get(contract):
+        live_bars([contract], opt_last)
+    rows += [(d, o, h, l) for d, (o, h, l, c) in sorted(_ohlc.get(contract, {}).items()) if d > max(after, opt_last)]
+    return rows
+
+
+def bracket_exit(db, contract: str, entry_day: str, base: float, expiry: str, opt_last: str):
+    up, down = base * (1 + BRACKET), base * (1 - BRACKET)
+    for d, o, h, l in daily_ohlc(db, contract, entry_day, opt_last):
+        if d > expiry:
+            break
+        if l is not None and l <= down:
+            return d, min(down, o if o is not None else down), "stop -20%"
+        if h is not None and h >= up:
+            return d, max(up, o if o is not None else up), "target +20%"
+    return None
 
 
 def main() -> None:
@@ -82,7 +116,10 @@ def main() -> None:
         exp_ts = pd.Timestamp(exp)
         r.update({"contract": k["symbol"], "strike": float(k["strike"]), "expiry": exp, "dte": int(k["dte"]),
                   "otm": round(float(k["strike"]) / raw[e] - 1, 3), "paid": round(paid, 3)})
-        if exp_ts <= days[-1]:
+        hit = bracket_exit(db, k["symbol"], e.strftime("%Y-%m-%d"), float(k["vwap"]), exp, opt_last.strftime("%Y-%m-%d")) if BRACKET else None
+        if hit:
+            r.update({"status": f"sold {hit[0]}: {hit[2]}", "value": round(hit[1] * (1 - COST), 3)})
+        elif exp_ts <= days[-1]:
             last = days[days <= exp_ts][-1]
             s_equiv = adj[last] * (raw[e] / adj[e])          # stock at expiry, in entry-date (pre-split) dollars
             value = max(s_equiv - float(k["strike"]), 0.0)
@@ -98,7 +135,7 @@ def main() -> None:
         rows.append(r)
     t = pd.DataFrame(rows)
     OUT.mkdir(parents=True, exist_ok=True)
-    t.to_csv(OUT / "trades.csv", index=False)
+    t.to_csv(OUT / ("trades-bracket.csv" if BRACKET else "trades.csv"), index=False)
     priced = t[t["profit"].notna()] if "profit" in t else t.iloc[0:0]
     summary = {"signal_days": len(t), "priced": len(priced), "invested": STAKE * len(priced),
                "returned": round(float((priced["multiple"] * STAKE).sum()), 2), "profit": round(float(priced["profit"].sum()), 2),
