@@ -283,6 +283,18 @@
       "result": "Only 15 cases since 2024 (14 priced). The ladder lost $1,010 on $1,000 a case; the stock on the same days made $347. On the 9 finished cases the two were about even (+$1,181 vs +$1,122). Fast rebounds paid 17-84%; Oracle and Intel lost 64-100%.",
       "lesson": "Too few cases to judge, and the options added risk without adding return. The rule bought NVIDIA on Nov 10, before its low, not at the bottom. Long-dated calls were priced with a formula, not real trades.",
       "doc": "docs/megacap-crash-ladder/README.md"
+    },
+    {
+      "id": "nvda-otm-calls",
+      "date": "2026-11-24",
+      "name": "NVIDIA: out-of-the-money calls on every big-drop day",
+      "area": "Options",
+      "versions": 1,
+      "verdict": "finding",
+      "idea": "The owner's question, not a strategy: buy $100 of ~30-day calls 20% above the price every day NVIDIA is 20%+ below its close 20 trading days earlier, and hold to expiry.",
+      "result": "14 signal days since Feb 2024 in two episodes: $1,400 in, $905 now (-35%). Aug 2024's three buys expired worthless; of Nov 2026's eleven (still open), only the buys in the last days before the low made money (best +236%).",
+      "lesson": "Even buying all the way down, only the calls bought near the bottom paid; earlier strikes need a full recovery within weeks.",
+      "doc": "docs/nvda-otm-calls/README.md"
     }
   ]
 }
