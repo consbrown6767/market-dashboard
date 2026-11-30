@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-01-senate-leader-owner",
+  "who": "owner",
+  "target": "Chris Van Hollen wins the Senate Democratic leader election (caucus vote scheduled Dec 1, 2026)",
+  "opens_at": "2026-12-01T00:00:00-05:00",
+  "resolves_at": "2026-12-02T12:00:00-05:00",
+  "p": 0.5,
+  "method": "The owner's own judgment, given in chat on 2026-11-28 (\"I'd give him a 50% shot\") and confirmed for logging on 2026-11-30.",
+  "sources": [],
+  "caveats": "Same target and resolution as Claude's forecast 2026-12-01-senate-leader (3%), so the two can be compared directly.",
+  "market": {
+    "poly_market_id": "1662429",
+    "question": "Will Chris Van Hollen be the next Senate Majority Leader?",
+    "note": "Close match, not exact: the market is about who becomes majority leader in January, which follows from the caucus vote."
+  }
+}
