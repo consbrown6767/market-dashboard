@@ -1,6 +1,6 @@
 # Market Dashboard: the complete reference
 
-*Last updated 2026-11-24 by Claude. One place for everything about this project: what it is, the data,
+*Last updated 2026-11-30 by Claude. One place for everything about this project: what it is, the data,
 the prediction models, the research, the political game machine, how it all runs, and the rules agreed
 along the way. What changed and when is in the change log (section 17). The plan from here is in
 `docs/ROADMAP.md`.*
@@ -882,6 +882,12 @@ at the stock's own short-dated implied volatility (real 1-month trades within ±
 stock +$347; finished cases about even (+$1,181 vs +$1,122). Quick rebounds (Micron, AMD, Broadcom, NVIDIA Aug 2024) won;
 Oracle twice and Intel twice lost 64-100%. Anecdotes, not evidence. Not live.
 
+### Also tested: Doctor Copper (2026-11-30, failed; `docs/doctor-copper/`)
+The owner's idea: move to T-bills when copper's 3-month fall is in its worst 10% (past data only) while US stocks are within 5% of
+their 12-month high; back in when copper's 3-month change is positive. Monthly World Bank copper since 1960, tested 1970 to Sep 2026:
+$10k became $2.18M vs buy and hold $4.03M, same worst fall (−50%); lost in 1970-1999 and 2000-2026 alike, and in a daily COMEX check
+since 2005. Only 2 of 14 sell signals were out while stocks fell; in 2008 and 2020 copper and stocks crashed together. Not live.
+
 ### Live paper record (from 2026-11-13; `docs/paper-record/`)
 Nothing traded. Three rules, version 1, fixed in `docs/paper-record/PLAN.md`: **leveraged trend** (SSO while SPY > its
 200-day average, else T-bills, traded at the next close), **10-month trend** (SPY while above its 10-month-end average,
@@ -1058,6 +1064,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-11-30:** Doctor Copper tested and failed (`collectors/doctor_copper.py`, `docs/doctor-copper/`). The owner's own forecast logged: Van Hollen 50% for the Dec 1 vote (prediction 94161).
 - **2026-11-24:** megacap crash ladder tested: too few cases, the ladder lost money (`collectors/crash_ladder.py`, `docs/megacap-crash-ladder/`).
 - **2026-11-24:** buying calls on corrections in the top 20 stocks tested and failed (`collectors/correction_calls.py`, `docs/correction-calls/`).
 - **2026-11-17:** the dashboard opens from any device on the home Wi-Fi (http://Connors-Macbook-Pro-2.local:8765); edits stay Mac-only. README front page for GitHub visitors.
