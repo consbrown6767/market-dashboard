@@ -1,0 +1,256 @@
+{
+  "spots": [
+    {
+      "id": "sugarbush",
+      "name": "Sugarbush",
+      "region": "Northeast",
+      "ots": "vermont/sugarbush",
+      "sf": "Sugarbush"
+    },
+    {
+      "id": "killington",
+      "name": "Killington",
+      "region": "Northeast",
+      "ots": "vermont/killington-resort",
+      "sf": "Killington"
+    },
+    {
+      "id": "stratton",
+      "name": "Stratton",
+      "region": "Northeast",
+      "ots": "vermont/stratton-mountain",
+      "sf": "Stratton-Mountain"
+    },
+    {
+      "id": "loon",
+      "name": "Loon",
+      "region": "Northeast",
+      "ots": "new-hampshire/loon-mountain",
+      "sf": "Loon-Mountain"
+    },
+    {
+      "id": "sunday-river",
+      "name": "Sunday River",
+      "region": "Northeast",
+      "ots": "maine/sunday-river",
+      "sf": "Sunday-River"
+    },
+    {
+      "id": "sugarloaf",
+      "name": "Sugarloaf",
+      "region": "Northeast",
+      "ots": "maine/sugarloaf",
+      "sf": "Sugarloaf"
+    },
+    {
+      "id": "jay-peak",
+      "name": "Jay Peak",
+      "region": "Northeast",
+      "ots": "vermont/jay-peak",
+      "sf": "Jay-Peak"
+    },
+    {
+      "id": "smugglers-notch",
+      "name": "Smugglers' Notch",
+      "region": "Northeast",
+      "ots": "vermont/smugglers-notch-resort",
+      "sf": "Smugglers-Notch"
+    },
+    {
+      "id": "stowe",
+      "name": "Stowe",
+      "region": "Northeast",
+      "ots": "vermont/stowe-mountain-resort",
+      "sf": "Stowe"
+    },
+    {
+      "id": "wildcat",
+      "name": "Wildcat",
+      "region": "Northeast",
+      "ots": "new-hampshire/wildcat-mountain",
+      "sf": "Wildcat"
+    },
+    {
+      "id": "bromley",
+      "name": "Bromley",
+      "region": "Northeast",
+      "ots": "vermont/bromley-mountain",
+      "sf": "Bromley-Mountain"
+    },
+    {
+      "id": "saddleback",
+      "name": "Saddleback",
+      "region": "Northeast",
+      "ots": "maine/saddleback-inc",
+      "sf": "Saddleback-Inc"
+    },
+    {
+      "id": "cannon",
+      "name": "Cannon",
+      "region": "Northeast",
+      "ots": "new-hampshire/cannon-mountain",
+      "sf": "Cannon-Mountain"
+    },
+    {
+      "id": "alta",
+      "name": "Alta",
+      "region": "Utah",
+      "ots": "utah/alta-ski-area",
+      "sf": "Alta"
+    },
+    {
+      "id": "brighton",
+      "name": "Brighton",
+      "region": "Utah",
+      "ots": "utah/brighton-resort",
+      "sf": "Brighton-Resort"
+    },
+    {
+      "id": "solitude",
+      "name": "Solitude",
+      "region": "Utah",
+      "ots": "utah/solitude-mountain-resort",
+      "sf": "Solitude"
+    },
+    {
+      "id": "snowbird",
+      "name": "Snowbird",
+      "region": "Utah",
+      "ots": "utah/snowbird",
+      "sf": "Snowbird"
+    },
+    {
+      "id": "telluride",
+      "name": "Telluride",
+      "region": "Colorado",
+      "ots": "colorado/telluride",
+      "sf": "Telluride"
+    },
+    {
+      "id": "arapahoe-basin",
+      "name": "Arapahoe Basin",
+      "region": "Colorado",
+      "ots": "colorado/arapahoe-basin-ski-area",
+      "sf": "Arapahoe-Basin"
+    },
+    {
+      "id": "loveland",
+      "name": "Loveland",
+      "region": "Colorado",
+      "ots": "colorado/loveland",
+      "sf": "Loveland"
+    },
+    {
+      "id": "copper",
+      "name": "Copper Mountain",
+      "region": "Colorado",
+      "ots": "colorado/copper-mountain-resort",
+      "sf": "Copper-Mountain"
+    },
+    {
+      "id": "silverton",
+      "name": "Silverton",
+      "region": "Colorado",
+      "ots": "colorado/silverton-mountain",
+      "sf": "Silverton-Mountain"
+    },
+    {
+      "id": "winter-park",
+      "name": "Winter Park",
+      "region": "Colorado",
+      "ots": "colorado/winter-park-resort",
+      "sf": "Winter-Park"
+    },
+    {
+      "id": "crested-butte",
+      "name": "Crested Butte",
+      "region": "Colorado",
+      "ots": "colorado/crested-butte-mountain-resort",
+      "sf": "Crested-Butte-Mountain"
+    },
+    {
+      "id": "big-sky",
+      "name": "Big Sky",
+      "region": "West",
+      "ots": "montana/big-sky-resort",
+      "sf": "Big-Sky"
+    },
+    {
+      "id": "whitefish",
+      "name": "Whitefish",
+      "region": "West",
+      "ots": "montana/whitefish-mountain-resort",
+      "sf": "Big-Mountain"
+    },
+    {
+      "id": "jackson-hole",
+      "name": "Jackson Hole",
+      "region": "West",
+      "ots": "wyoming/jackson-hole",
+      "sf": "Jackson-Hole"
+    },
+    {
+      "id": "mammoth",
+      "name": "Mammoth",
+      "region": "West",
+      "ots": "california/mammoth-mountain-ski-area",
+      "sf": "Mammoth-Mountain"
+    },
+    {
+      "id": "palisades-tahoe",
+      "name": "Palisades Tahoe (Squaw)",
+      "region": "West",
+      "ots": "california/palisades-tahoe",
+      "sf": "Squaw-Valley-USA"
+    },
+    {
+      "id": "mt-hood-meadows",
+      "name": "Mt. Hood Meadows",
+      "region": "West",
+      "ots": "oregon/mt-hood-meadows",
+      "sf": "Mt-Hood-Meadows"
+    },
+    {
+      "id": "alyeska",
+      "name": "Alyeska",
+      "region": "West",
+      "ots": "alaska/alyeska-resort",
+      "sf": "Alyeska-Resort"
+    },
+    {
+      "id": "sunshine-village",
+      "name": "Sunshine Village",
+      "region": "Canada",
+      "ots": "alberta/banff-sunshine",
+      "sf": "Sunshine"
+    },
+    {
+      "id": "lake-louise",
+      "name": "Lake Louise",
+      "region": "Canada",
+      "ots": "alberta/lake-louise",
+      "sf": "Lake-Louise"
+    },
+    {
+      "id": "kicking-horse",
+      "name": "Kicking Horse",
+      "region": "Canada",
+      "ots": "british-columbia/kicking-horse",
+      "sf": "Kicking-Horse"
+    },
+    {
+      "id": "whistler",
+      "name": "Whistler Blackcomb",
+      "region": "Canada",
+      "ots": "british-columbia/whistler-blackcomb",
+      "sf": "Whistler-Blackcomb"
+    },
+    {
+      "id": "revelstoke",
+      "name": "Revelstoke",
+      "region": "Canada",
+      "ots": "british-columbia/revelstoke-mountain",
+      "sf": "Revelstoke"
+    }
+  ]
+}

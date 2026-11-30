@@ -2,7 +2,7 @@
 
 Read-only: opens the database with mode=ro and never writes. Collectors are the only writers.
 (The exceptions, outside the database: saving or removing a spread edits shared/pairs.json, and
-editing a watchlist edits shared/watchlists.json.)
+editing a watchlist edits shared/watchlists.json, and the Snow tab's + edits shared/snow_spots.json.)
 Listens on the home network (0.0.0.0) since 2026-11-17, at the owner's request, so phones and other
 computers on the same Wi-Fi can open it. There's no login. Changes (saving a spread or a watchlist) are
 only accepted from this Mac itself. Set HOST=127.0.0.1 to go back to this-Mac-only.
@@ -1111,13 +1111,185 @@ def api_research(q):
     return {"lessons": data["lessons"], "studies": data["studies"], "tests": cached("live-tests", 45, tests)}
 
 
+# ---------- snow tab
+# Reads what collectors/snow_collector.py stores. Spots are listed in shared/snow_spots.json, which the
+# tab's + button edits (like pairs.json); the collector picks up a new spot on its next run, and adding
+# one also starts that run right away. Values are metric; the page converts to inches and deg F.
+
+SNOW_SPOTS_PATH = PROJECT / "shared" / "snow_spots.json"
+_snow_lock = threading.Lock()
+SNOW_REGIONS = {"vermont": "Northeast", "new-hampshire": "Northeast", "maine": "Northeast", "new-york": "Northeast",
+                "massachusetts": "Northeast", "connecticut": "Northeast", "utah": "Utah", "colorado": "Colorado",
+                "british-columbia": "Canada", "alberta": "Canada", "quebec": "Canada", "ontario": "Canada",
+                **{w: "West" for w in ("montana", "wyoming", "idaho", "california", "oregon", "washington", "nevada",
+                                       "alaska", "new-mexico", "arizona")}}
+
+
+def load_snow_spots() -> list[dict]:
+    return json.loads(SNOW_SPOTS_PATH.read_text())["spots"] if SNOW_SPOTS_PATH.exists() else []
+
+
+def _season_start(d: date) -> date:
+    return date(d.year if d.month >= 10 else d.year - 1, 10, 1)
+
+
+def _snow_summary(conn, start: str) -> dict[str, dict]:
+    """Per spot: season totals by source and the latest base depths, for the resort list."""
+    out: dict[str, dict] = {}
+    for r in conn.execute("SELECT spot_id, sum(new_snow_cm), min(date) FROM snow_resort_daily WHERE date >= ? GROUP BY spot_id", (start,)):
+        out.setdefault(r[0], {})["resort_total"] = r[1]
+        out[r[0]]["resort_since"] = r[2]
+    for r in conn.execute("""SELECT r.spot_id, r.base_cm, r.summit_cm, r.fetched_at, r.open_flag FROM snow_resort_report r
+                             JOIN (SELECT spot_id, max(fetched_at) m FROM snow_resort_report GROUP BY spot_id) l
+                               ON l.spot_id = r.spot_id AND l.m = r.fetched_at"""):
+        out.setdefault(r[0], {}).update(resort_base=r[1], resort_summit=r[2], report_at=r[3], open_flag=r[4])
+    return out
+
+
+def api_snow(q):
+    spot_id = q.get("spot", [""])[0]
+    spots = load_snow_spots()
+    today = datetime.now(ET).date()
+    start = _season_start(today)
+    with db() as conn:
+        if not table_exists(conn, "snow_spot_info"):
+            return {"ready": False, "spots": spots}
+        info = {r["spot_id"]: r for r in rows(conn, "SELECT * FROM snow_spot_info")}
+        summary = _snow_summary(conn, start.isoformat())
+        station_rows: dict[tuple, dict] = {}
+        for sp in spots:
+            i = info.get(sp["id"])
+            sp["ready"] = i is not None
+            sp.update(summary.get(sp["id"], {}))
+            if i:
+                sp["stations"] = json.loads(i["stations"] or "[]")
+        # Station season totals and latest depth, for every station any spot uses.
+        keys = {(st["network"], st["id"]) for sp in spots for st in sp.get("stations", [])}
+        for net, sid in keys:
+            r = conn.execute("""SELECT sum(new_snow_cm), count(new_snow_cm), min(date) FROM snow_station_daily
+                                WHERE network=? AND station_id=? AND date >= ?""", (net, sid, start.isoformat())).fetchone()
+            last = conn.execute("""SELECT date, depth_cm FROM snow_station_daily WHERE network=? AND station_id=?
+                                   AND depth_cm IS NOT NULL ORDER BY date DESC LIMIT 1""", (net, sid)).fetchone()
+            station_rows[(net, sid)] = {"total": r[0], "days": r[1], "since": r[2],
+                                        "depth": last[1] if last else None, "depth_date": last[0] if last else None}
+        for sp in spots:
+            for st in sp.get("stations", []):
+                st.update(station_rows.get((st["network"], st["id"]), {}))
+        out = {"ready": True, "today": today.isoformat(), "season_start": start.isoformat(), "spots": spots}
+        sp = next((x for x in spots if x["id"] == spot_id), None)
+        if not sp or not sp.get("ready"):
+            return out
+        i = info[spot_id]
+        end = (today + timedelta(days=16)).isoformat()
+        days: dict[str, dict] = {}
+        d = start
+        while d.isoformat() <= end:
+            days[d.isoformat()] = {"date": d.isoformat(), "stations": {}}
+            d += timedelta(days=1)
+        # Forecasts: the latest for each day (per model), and the one made the day before.
+        for f in conn.execute("""SELECT model, issued_at, issued_date, date, snow_cm, rain_mm, day_high_c, night_low_c, source
+                                 FROM snow_forecast WHERE spot_id=? AND date >= ?
+                                 ORDER BY issued_date, source = 'live', issued_at""", (spot_id, start.isoformat())):
+            day = days.get(f[3])
+            if not day:
+                continue
+            row = {"snow": f[4], "rain": f[5], "day_high": f[6], "night_low": f[7], "issued": f[1], "source": f[8]}
+            day.setdefault("latest", {})[f[0]] = row  # rows come oldest first, so the last one wins
+            prev = (date.fromisoformat(f[3]) - timedelta(days=1)).isoformat()
+            if f[2] == prev:
+                day.setdefault("night_before_by", {})[f[0]] = row
+            if f[0] == "best_match" and f[2] == prev:
+                day["night_before"] = row
+            if f[0] == "best_match" and f[2] == f[3]:
+                day["same_day"] = row
+        for net, sid in {(st["network"], st["id"]) for st in sp["stations"]}:
+            for r in conn.execute("""SELECT date, new_snow_cm, measured, depth_cm, swe_mm, day_high_c, night_low_c, tmax_c, tmin_c
+                                     FROM snow_station_daily WHERE network=? AND station_id=? AND date >= ?""", (net, sid, start.isoformat())):
+                if r[0] in days:
+                    days[r[0]]["stations"][f"{net}:{sid}"] = {"new": r[1], "measured": r[2], "depth": r[3], "swe": r[4],
+                                                              "day_high": r[5], "night_low": r[6], "tmax": r[7], "tmin": r[8]}
+        for r in conn.execute("SELECT date, new_snow_cm FROM snow_resort_daily WHERE spot_id=? AND date >= ?", (spot_id, start.isoformat())):
+            if r[0] in days:
+                days[r[0]]["resort_new"] = r[1]
+        # Resort base depth: the last report read on each day (Eastern date of the read).
+        for r in conn.execute("""SELECT substr(fetched_at, 1, 10) d, base_cm, mid_cm, summit_cm, open_flag, max(fetched_at)
+                                 FROM snow_resort_report WHERE spot_id=? GROUP BY d""", (spot_id,)):
+            if r[0] in days:
+                days[r[0]].update(resort_base=r[1], resort_mid=r[2], resort_summit=r[3], open_flag=r[4])
+        info_out = {k: i[k] for k in ("lat", "lon", "tz", "base_m", "summit_m", "mid_m", "resolved_at")}
+        info_out["sf"], info_out["sf_elev"] = i.get("sf"), json.loads(i["sf_elev"]) if i.get("sf_elev") else None
+        out.update(spot=sp, info=info_out,
+                   days=list(days.values()))
+    return out
+
+
+def api_snow_day(q):
+    """Every forecast made for one spot and day, oldest first: how the forecast changed as the day got closer."""
+    spot_id, day = q.get("spot", [""])[0], q.get("date", [""])[0]
+    date.fromisoformat(day)
+    with db() as conn:
+        fc = rows(conn, """SELECT model, issued_at, issued_date, lead_days, snow_cm, rain_mm, day_high_c, night_low_c, source
+                           FROM snow_forecast WHERE spot_id=? AND date=? ORDER BY issued_date, source = 'live', issued_at""", spot_id, day)
+    return {"spot": spot_id, "date": day, "forecasts": fc}
+
+
+_ots_cache: dict = {}
+
+
+def api_snow_search(q):
+    """Resorts on OnTheSnow matching the text, for the + button (their site map, read once a day)."""
+    text = re.sub(r"[^a-z0-9]+", "-", q.get("q", [""])[0].lower()).strip("-")
+    if len(text) < 2:
+        return {"results": []}
+    if time.time() - _ots_cache.get("at", 0) > 86400:
+        xml = http_get("https://www.onthesnow.com/sitemap_website.xml").decode()
+        _ots_cache.update(at=time.time(), paths=sorted({u.split("onthesnow.com/")[1].rsplit("/skireport", 1)[0]
+                                                         for u in re.findall(r"<loc>(.*?)</loc>", xml) if u.endswith("/skireport")}))
+    have = {s["ots"] for s in load_snow_spots()}
+    hits = [p for p in _ots_cache["paths"] if text in p and p not in have][:15]
+    return {"results": [{"ots": p, "name": p.split("/")[1].replace("-", " ").title(),
+                         "where": p.split("/")[0].replace("-", " ").title()} for p in hits]}
+
+
+def api_save_snow_spots(body):
+    """{"action": "add", "ots": "utah/alta-ski-area", "name"} or {"action": "remove", "id"}. Removing a spot
+    hides it; its stored data stays in the database."""
+    with _snow_lock:
+        spots = load_snow_spots()
+        if body.get("action") == "add":
+            ots = str(body.get("ots") or "").strip().strip("/")
+            if not re.fullmatch(r"[a-z0-9-]+/[a-z0-9-]+", ots):
+                raise ValueError("pick a resort from the search list")
+            if any(s["ots"] == ots for s in spots):
+                raise ValueError("that resort is already on the list")
+            region, slug = ots.split("/")
+            sid, n = slug, 2
+            while any(s["id"] == sid for s in spots):
+                sid, n = f"{slug}-{n}", n + 1
+            name = str(body.get("name") or "").strip()[:40] or slug.replace("-", " ").title()
+            spots.append({"id": sid, "name": name, "region": SNOW_REGIONS.get(region, region.replace("-", " ").title()),
+                          "ots": ots})
+        elif body.get("action") == "remove":
+            spots = [s for s in spots if s["id"] != body.get("id")]
+        else:
+            raise ValueError("unknown action")
+        tmp = SNOW_SPOTS_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({"spots": spots}, indent=2) + "\n")
+        tmp.replace(SNOW_SPOTS_PATH)
+    if body.get("action") == "add":  # start the collector now rather than at its next slot (no-op if it's running)
+        import subprocess
+        subprocess.run(["launchctl", "kickstart", f"gui/{os.getuid()}/com.marketdashboard.options.snow"], capture_output=True)
+    return {"spots": spots}
+
+
 ROUTES = {"/api/today": api_today, "/api/research": api_research, "/api/savings": api_savings, "/api/health": api_health, "/api/options": api_options, "/api/option_detail": api_option_detail,
           "/api/stock_bars": api_stock_bars, "/api/chain_expirations": api_chain_expirations, "/api/chain": api_chain,
           "/api/option_bars": api_option_bars, "/api/pairs": api_pairs, "/api/pair": api_pair, "/api/watchlists": api_watchlists,
           "/api/events": api_events, "/api/market_history": api_market_history,
           "/api/gamma": api_gamma, "/api/gamma_bars": api_gamma_bars, "/api/politics": api_politics,
-          "/api/scorecard": api_scorecard, "/api/news": api_news, "/api/shipping": api_shipping}
-POST_ROUTES = {"/api/pairs": api_save_pair, "/api/watchlists": api_save_watchlists}
+          "/api/scorecard": api_scorecard, "/api/news": api_news, "/api/shipping": api_shipping,
+          "/api/snow": api_snow, "/api/snow_day": api_snow_day, "/api/snow_search": api_snow_search}
+POST_ROUTES = {"/api/pairs": api_save_pair, "/api/watchlists": api_save_watchlists, "/api/snow_spots": api_save_snow_spots}
 
 
 class Handler(BaseHTTPRequestHandler):

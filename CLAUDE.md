@@ -14,7 +14,8 @@ http://Connors-Macbook-Pro-2.local:8765 since 2026-11-17; no login, POST edits r
 this Mac. Tabs: Today (home page: market now, every live test, top stories, betting-market moves),
 Options, Spreads, Gamma (breakout tracker), Politics (political game machine), Scorecard (every model's
 live record, plus the S&P move-size model and the paper record), Research (every idea tested and its
-verdict), News (headlines, shipping chokepoints, Fed calendar), Events (Polymarket), Status.
+verdict), News (headlines, shipping chokepoints, Fed calendar), Snow (ski resorts: forecasts vs measured snow,
+base, temperatures), Events (Polymarket), Status.
 
 **The plan is `docs/ROADMAP.md`** (owner agreed 2026-11-16 after a whole-project review): the aim is now
 decision support and forecasting, with the hunt for a market-beating model as one bet at a time. Don't
@@ -107,6 +108,9 @@ the roadmap's step 3 or 4 needs the owner's OK before building.
   10:00 daily update on the same channel (contents chosen by the owner; see README before changing). New jobs need no watchdog change:
   it reads schedules from the launchd plists, but a job must record itself in `runs` to be watched.
 
+- Snow tab (since 2026-11-26): `collectors/snow_collector.py` (job `snow`, every 3 h), spots in
+  `shared/snow_spots.json` (read in place; the tab's + button edits it and kicks the job), page `dashboard/static/snow.js`.
+  Every value is filed under a "ski day" (snow in the 24 h to 7 am). Forecast rows are never edited.
 - News tab (since 2026-11-10): `collectors/news_collector.py` (job `news`, every 15 min; sources, topics
   and alert words in `shared/news_feeds.json`; outlet ratings 0-100 and story trust from `shared/source_ratings.json`,
   sourced from MBFC and Ad Fontes: change a rating's inputs there, then `install.sh` and `news_collector.py rescore`), `collectors/shipping_collector.py` (job `shipping`, IMF

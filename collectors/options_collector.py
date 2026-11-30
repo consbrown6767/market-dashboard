@@ -467,7 +467,9 @@ BACKUP_EXCLUDE = {"option_bars_daily", "backfill_progress", "strategy_bars_5m",
 BACKUP_MONTHLY = {"option_snap": "ts", "underlying_snap": "ts", "occ_oi": "fetch_date",
                   "alpaca_contracts": "fetch_date", "poly_snapshots": "fetched_at", "runs": "started_at",
                   # A story stops changing 36 hours after it first appears, well inside the grace days.
-                  "news_items": "first_seen", "news_stories": "first_seen"}
+                  "news_items": "first_seen", "news_stories": "first_seen",
+                  # Snow tab forecasts: about 4,000 rows a day, never changed once stored.
+                  "snow_forecast": "issued_date"}
 MONTH_GRACE_DAYS = 3
 
 

@@ -69,6 +69,7 @@ which can change) from a phone or computer on the same Wi-Fi. The server runs al
 | Options: watchlists | **Universal watchlist**: every stock with data in the database (options and/or spread prices), built from the data, so it grows on its own as collection grows. **My watchlists**: your own named lists made from it (New / Rename / Delete, + to add, × to remove), saved in `shared/watchlists.json` for later use (other tabs, the strategy, backtests). Click any ticker to open it in the options panels. Only stocks with data can be added; adding new tickers from the app comes later. `shared/watchlist.json` (what gets collected) is separate and unchanged. | `stock_snapshots`, `open_interest`, `daily_bars_adj`, `shared/watchlists.json` |
 | Spreads | Relative-value pairs from `shared/pairs.json` (starts with RSP/SPY; add KO/PEP, CVX/XOM, …): ratio with 50/200-day averages, z-score and 1-year percentile, returns per leg and for the spread, both legs indexed to 100; any ticker, history to 2000, any time window | `daily_bars_adj` (+ Alpaca/Yahoo on demand) |
 | News | Top stories (headlines from ~80 sources grouped by event, ranked by how many outlets carry them), latest headlines with topic filters and a search over everything stored, shipping through the 28 chokepoints (Hormuz, Bab el-Mandeb, Suez, …) against normal, with history to 2019, and the Fed and data calendar with Polymarket's odds for the next decision. See "News tab" below. | `news_stories`, `news_items`, `news_fts`, `chokepoint_daily`, `econ_calendar`, `poly_snapshots` |
+| Snow | Ski resorts (36 to start; **+ Add resort** for any of ~470 on OnTheSnow): a calendar per resort with forecasts (past, present and future), measured snow from the nearest mountain station and volunteer observers, the resort's own report, base depth, day highs and night lows with snow-quality flags; season totals three ways. See "Snow tab" below. | `snow_forecast`, `snow_station_daily`, `snow_resort_daily`, `snow_resort_report`, `snow_spot_info` |
 | Events | Polymarket: groups (macro & Fed, geopolitics, business & tech, politics, crypto, sports & other), 24h movers, what resolves this week, every event with its outcomes; click one for all outcomes and price history | `poly_events`, `poly_markets`, `poly_snapshots` |
 | Status | Every collector job's last run, status and detail; recent runs | `runs` |
 
@@ -216,6 +217,7 @@ without notice). Irreplaceable data gets a second source where one exists.
 | `strategy` | every 5 min, 09:25–16:30 Mon–Fri | `collectors/strategy_collector.py`: gamma breakout tracker, see below |
 | `politics` | every hour at :25, every day | `collectors/politics_job.py`: political game machine, see below |
 | `spxmove` | 16:50, 18:20, 20:50, plus 08:05, Mon–Fri | `collectors/spx_move.py`: S&P 500 move-size model. Refreshes S&P and VIX history and the Fed/CPI/jobs calendar, resolves the last prediction, predicts the next trading day; later runs only retry. See below |
+| `snow` | every 3 hours at :40, every day | `collectors/snow_collector.py`: Snow tab, see below |
 | `watchdog` | every 30 min (:20, :50), every day | `collectors/watchdog.py`: sends a phone notification when something goes wrong; see Failure alerts below |
 | `briefing` | 10:00 every day | `collectors/briefing.py`: daily update notification, see Daily update below |
 | `dashboard` | always on | `dashboard/server.py` on port 8765, home network (restarts itself if it stops) |
@@ -472,6 +474,53 @@ Each has a plan fixed before results and a write-up in `docs/<name>/`; no jobs, 
   hash-chained; `paper_record.py verify`). Missed signals go to `paper_skips`. Shown in the Scorecard tab.
 - `collectors/constant_leverage.py` (`docs/constant-leverage/`): fixed 1.25x-3x of the US market, 1927-2026,
   daily and monthly reset, monthly savers; real SSO/UPRO (`UPRO_ADJ` in `index_daily`).
+
+### Snow tab: ski resort snow (since 2026-11-26)
+
+Research only, like everything here. `collectors/snow_collector.py` (job `snow`, every 3 hours at :40),
+page `dashboard/static/snow.js`. Resorts are listed in `shared/snow_spots.json`, read in place: the tab's
+**+ Add resort** searches OnTheSnow's resort list, appends to that file and starts the job straight away;
+× removes a resort from the list (its data stays in the database).
+
+- **Ski day.** Every value is filed under a day D: snow is what fell in the 24 hours up to 7 am on D (what you
+  ski that morning, the way resorts report); the day high is 9 am–4 pm on D; the night low is 4 pm the day
+  before to 9 am. Forecasts are added up over the same hours, so they compare like for like.
+- **Forecasts** (Open-Meteo, free, no key), at the resort's mid-mountain height (halfway between OnTheSnow's
+  base and summit). Live: every ~6 hours, the best model for the location and the European model, 16 days
+  ahead, stored as made and never changed (`source = live`). Archive: the first run for a resort fills the
+  season from Open-Meteo's record of past runs, what the best model said 0–7 days ahead (`source = archive`,
+  `issued_at = '<date>~archive'`). "Night before" = the last forecast made the day before.
+- **snow-forecast.com** (added 2026-11-26): their own 6-day forecast at the top, middle and bottom lift heights,
+  read about every 6 hours and stored only when they issue a new one (models `snowforecast_top/_mid/_bot`,
+  stamped with their issue time). Their pages give three periods a day (AM, PM, night); ski day D's snow is
+  D-1's three periods. Page names are `"sf"` in `snow_spots.json` (Whitefish is `Big-Mountain`, Palisades is
+  `Squaw-Valley-USA`); a resort added from the tab is matched from their site map and checked against its
+  state. Their terms allow downloading for personal reference (no commercial use); robots.txt allows the
+  6-day pages. No archive, so its record starts 2026-11-26.
+- **Measured.** For each resort the job picks the nearest station of each kind (100 m of height difference
+  counts like 1 km of distance), checking that it actually reports live data:
+  SNOTEL/NRCS (US West, Alaska, some Northeast SCAN sites, within 40 km), BC snow stations (45 km), CoCoRaHS
+  volunteer observers (US, 20 km, usually in town below the mountain) and Environment Canada (40 km).
+  Mountain stations don't measure new snow: it's estimated from the rise in 7 am depth (at least 2 cm, and only
+  if water content rose too), which runs low in big storms because snow settles. BC sites with water content
+  but no depth use the water rise (1 mm ≈ 1 cm). CoCoRaHS and Environment Canada snowfall are measured.
+  Override a pick in `snow_spots.json`: `"stations": {"snotel": "766:UT:SNTL"}` (or `"none"`), then
+  `snow_collector.py resolve`.
+- **Resort reports** come from OnTheSnow's pages (no API): new snow per day for the last 8 days, base / mid /
+  summit depth, open or closed, about 4 times a day. Resort season totals count from the first day stored
+  (2026-11-18 for the first 36), since OnTheSnow doesn't publish this season's running total.
+- **Season totals** on the tab: the night-before forecasts added up, the next 16 days still to come, each
+  station's total, and the resort's own reports.
+- **Snow quality flags:** rain (≥2 mm in the model), refreeze (above 1 °C the day before, below −1 °C overnight:
+  likely crust), warm (day high above 3 °C), cold (stayed below −4 °C). Temperatures come from a station's own
+  thermometer where it has hourly readings, else the model at mid-mountain.
+- **Gaps (2026-11-26):** Mammoth has no usable station (California's Mammoth Pass sensor reads −185 in, and
+  SNOTEL doesn't carry it); Sunday River and Saddleback have none within reach; Alberta resorts only have
+  valley stations.
+- **Tables:** `snow_spot_info` (location, time zone, elevations, chosen stations), `snow_forecast`
+  (~4,000 rows a day; backed up by month), `snow_station_daily`, `snow_resort_daily`, `snow_resort_report`.
+- **Commands:** `~/MarketData/.venv/bin/python ~/MarketData/app/snow_collector.py` (a run now),
+  `... snow_collector.py resolve` (re-pick stations and elevations for every resort).
 
 ### Research scripts
 

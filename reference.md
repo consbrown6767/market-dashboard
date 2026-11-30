@@ -39,6 +39,7 @@ forecasting, with the hunt for a market-beating model continuing as one bet at a
 | Political game machine | Rebuilds hourly. 509 forecasts logged, none settle until 2028. Candidate ratings re-set from research on 11-10 (unreviewed) |
 | Alerts and daily update | Phone push via ntfy: problems every 30 min, a morning update at 10:00 |
 | News and shipping | Headlines from about 80 sources every 15 min, grouped into stories, searchable; ships through 28 chokepoints daily |
+| Snow tab (added 2026-11-26) | 36 ski resorts: forecasts back to Oct 1 and stored as made from now on, measured snow from the nearest mountain station and volunteer observers, the resort's own report, base depth, day highs and night lows. Calendar per resort, + button to add any resort on OnTheSnow |
 
 ---
 
@@ -123,6 +124,7 @@ Eighteen launchd agents, all named `com.marketdashboard.options.*`, created by `
 | `politics` | Hourly at :25, every day (past prices at 02:25) | Political machine: prices, headlines, rebuild |
 | `news` | Every 15 min (:02, :17, :32, :47), every day | Headlines from ~80 sources, grouped into stories (`news_collector.py`) |
 | `shipping` | 09:40 and 19:40 every day | Ships through 28 chokepoints, IMF PortWatch (`shipping_collector.py`) |
+| `snow` | Every 3 hours at :40, every day | Snow tab: forecasts (stored every ~6 h), stations and observers, resort reports (~4 a day) (`snow_collector.py`) |
 | `briefing` | 10:00 every day | Morning phone update |
 | `watchdog` | Every 30 min (:20, :50), every day | Phone alert when something breaks |
 | `backup` | 20:30 every day | Compressed backup into `backups/` |
@@ -151,6 +153,7 @@ panels stack. Charts are TradingView Lightweight Charts 4.2.0, stored locally.
 | **Scorecard** | Every model's **live** record against its simple guess, with a verdict and a tamper check; backtests are behind a **Show backtests** button. The S&P model's range for the next trading day, its inputs, the next scheduled Fed/CPI/jobs news, and its last 120 ranges against what happened. Whether 90% ranges really catch 90%. The live paper record of three trading rules ($10k vs SPY, holdings, chain check) |
 | **Research** | **Savings paths**: type a monthly saving and pick 10 to 40 years; it replays that saving from every start month since 1928 in T-bills, the market, 2x always and leveraged trend, and shows the worst, typical and best endings, how often each beat the 1x market, and the biggest fall along the way (history replayed, nominal dollars, not a forecast). Every idea tested: counts, what it adds up to, what made it to a live test, and one row per study (idea, versions tried, verdict, what happened, takeaway, where the write-up is). The list is `shared/research.json`: add an entry when a study finishes |
 | **News** | Top stories (headlines grouped by event, ranked by how many outlets carry them, weighted by each outlet's rating) with a trust badge (High/Medium/Low/Official: how well sourced, not whether true), each headline showing its outlet's 0-100 rating (from Media Bias/Fact Check and Ad Fontes; `shared/source_ratings.json`), latest headlines with topic filters (Fed and rates, economy, markets, business, tech and AI, energy, shipping, Russia and Ukraine, Middle East, China, US politics, world, crypto) and a search over every stored headline. Shipping chokepoints (last 7 days vs normal and a year ago, tankers, 6-month sparkline, full history chart). Hormuz, Bab el-Mandeb and the Kerch Strait are shown as "≥" (at least): many ships there turn trackers off, so the true number is higher. No estimate is added, because no free data can measure the dark ships. Fed and data calendar with Polymarket's odds for the next decision and the latest Fed statements. Feed health |
+| **Snow** | Per resort: a month calendar (past days: resort report, mountain station and the night-before forecast, with a dot for how the forecast did; future days: the latest forecast), colour for cold / warm / rain and tags for refreeze crust. Click a day for every source, base depth, day high and night low, a snow-quality note and every forecast ever made for that day. Season totals three ways (forecasts added up, stations, resort claims), base depth and new-snow chart, day-high / night-low chart, all resorts table. Units in/°F or cm/°C. **+ Add resort** searches OnTheSnow's ~470 resorts |
 | **Events** | Polymarket by group (macro and Fed, geopolitics, business and tech, politics, crypto, sports and other), 24-hour movers, what resolves this week, every event with its price history |
 | **Status** | Every job's last run, status and detail |
 
@@ -177,6 +180,13 @@ Pages refresh every minute. Since 2026-11-17 the server listens on the home netw
 | **Polymarket** | Prices for every active event with real trading, all topics (about 560 in this evening's pull, 870 on 2026-10-26) | Thin markets filtered out (events need $5K of 24-hour volume or $25K of liquidity) |
 | **Kalshi** | 2028 political markets (own collector in the political machine) | Long-dated prices rarely go below about 8% |
 | **News feeds** (`shared/news_feeds.json`) | Headlines, outlet, link, time and a short summary from 83 sources: wires, major outlets, the Fed, ECB, BEA, SEC, White House, State, Pentagon, UN, IAEA, shipping press, think tanks, topic searches (Hormuz, Red Sea, Ukraine, Iran, China, tariffs, oil, Fed, data, earnings, AI and more) | Reuters, AP and Bloomberg have no free feeds: their headlines arrive through Google News searches. No article text is stored. Sources partly taken from the open-source World Monitor catalog |
+| **Open-Meteo** | Snow forecasts at each resort's mid-mountain height: live runs (best model and the European model, 16 days) and its archive of past runs (what was forecast 0–7 days ahead), hourly snow, rain and temperature | Free, no key. Its snowfall uses a fixed snow-to-water ratio, so light dry powder tends to be under-forecast |
+| **snow-forecast.com** | Its own 6-day snow and temperature forecast at each resort's top, middle and bottom, three periods a day, stored as each new issue appears (from 2026-11-26) | Unofficial page data; terms allow personal reference only. No history before 2026-11-26 |
+| **SNOTEL / NRCS** (US West, Alaska, a few Northeast SCAN sites) | Hourly snow depth, water content and temperature at mountain stations, often at or next to the resort | Doesn't measure new snow: estimated from the rise in depth at 7 am (at least 2 cm, with water content rising too). Settling makes it run low in big storms |
+| **BC snow stations** (BC River Forecast Centre) | Hourly snow depth, water content, temperature for British Columbia | CSV keeps ~2 months, collected forward from there. Some sites have water content only (new snow then = water rise, 1 mm ≈ 1 cm) |
+| **CoCoRaHS** | Volunteer observers' measured new snow and depth each morning, US | Usually in a town below the mountain, so less snow than up top. No Canadian data in the same export |
+| **Environment Canada** | Daily high/low, snow on ground, snowfall at climate stations (Alberta and BC resorts) | Mostly valley or airport stations; many no longer report snowfall |
+| **OnTheSnow** | The resort's own report: new snow per day (last 8 days), base / mid / summit depth, open or closed; also resort location and elevation, and the resort list for + Add | Unofficial page data (no API); if their page layout changes, reading breaks and the run turns `partial`. Season totals only cover days since tracking began |
 | **IMF PortWatch** | Ships per day through 28 chokepoints by type, with carrying capacity, from 2019 | 2–4 days behind; recent days get revised. Built from ship tracking (AIS); live tracking would need a free AIS account the owner would have to create |
 
 Best source per data type, from a side-by-side test on 2026-10-26:
@@ -976,6 +986,7 @@ more data; short-interest data (no free daily source).
   headlines from the hour before. Shows what moved together, not cause and effect.
 - **News tuning after a week of data:** measure size per day; some big stories still split in two
   (word-overlap threshold 50%); review dead feeds in the Sources panel.
+- **Snow tab gaps (2026-11-26):** no measured station within reach of Mammoth (its state-run station's depth sensor reads −185 in), Sunday River or Saddleback; Alberta resorts only have valley Environment Canada stations. Resort season totals only count from 2026-11-18 (OnTheSnow keeps 8 days). Station picks are automatic: an override can be written into `shared/snow_spots.json` (`"stations": {"snotel": "<triplet>"}`, or `"none"`).
 - **More tabs:** broader breadth, IPOs.
 - **S&P model v2** ideas (section 8), each needing your OK.
 - **Political machine:** your ratings, the facts to confirm, the M4 job (section 10).
@@ -1023,6 +1034,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 | Political machine (from `~/MarketData/politics`) | `run_all.py` (rebuild), `run_all.py --log` (log forecasts), `turns.py add --headline "..." --multiplier id=1.2`, `turns.py list`, `forecasts.py questions`, `forecasts.py verify`, `calibrate.py`, `python -m unittest` |
 | Restore from backup | `restore_backup.py ~/MarketData/options.db`, then `install.sh`, then `backfill_alpaca.py` |
 | News: read every source now / reload shipping history | `.../app/news_collector.py all` / `.../app/shipping_collector.py backfill` |
+| Snow: run now / re-pick stations and elevations | `.../app/snow_collector.py` / `.../app/snow_collector.py resolve` |
 | Search stored headlines | `sqlite3 ~/MarketData/options.db "SELECT i.published_at, i.source, i.title FROM news_fts f JOIN news_items i ON i.id=f.rowid WHERE news_fts MATCH 'hormuz' ORDER BY i.published_at DESC LIMIT 20"` |
 
 ---
@@ -1064,6 +1076,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-11-30:** the Snow tab (built 2026-11-26 by mistake in the old iCloud copy, whose install script then put six old collectors and the old dashboard back into service) moved into this repo and everything reinstalled from here; the iCloud copy's CLAUDE.md now opens with a warning.
 - **2026-11-30:** Doctor Copper tested and failed (`collectors/doctor_copper.py`, `docs/doctor-copper/`). The owner's own forecast logged: Van Hollen 50% for the Dec 1 vote (prediction 94161).
 - **2026-11-24:** megacap crash ladder tested: too few cases, the ladder lost money (`collectors/crash_ladder.py`, `docs/megacap-crash-ladder/`).
 - **2026-11-24:** buying calls on corrections in the top 20 stocks tested and failed (`collectors/correction_calls.py`, `docs/correction-calls/`).

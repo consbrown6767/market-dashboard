@@ -806,6 +806,7 @@ const JOB_NOTES = {
   strategy: "Gamma breakout tracker, every 5 min in market hours", "strategy-replay": "One-off rerun of past days through the rules",
   politics: "Political game machine: prices, headlines and rebuild, hourly at :25", briefing: "Daily phone update, 10:00", 
   news: "Headlines from ~80 feeds grouped into stories, every 15 min", shipping: "Ships through 28 chokepoints (IMF PortWatch), 9:40 am and 7:40 pm", 
+  snow: "Snow tab: forecasts, mountain stations, observers, resort reports, every 3 hours", 
 };
 loaders.status = async () => {
   const h = await refreshStatus();
