@@ -1139,10 +1139,12 @@ def _snow_summary(conn, start: str) -> dict[str, dict]:
     for r in conn.execute("SELECT spot_id, sum(new_snow_cm), min(date) FROM snow_resort_daily WHERE date >= ? GROUP BY spot_id", (start,)):
         out.setdefault(r[0], {})["resort_total"] = r[1]
         out[r[0]]["resort_since"] = r[2]
-    for r in conn.execute("""SELECT r.spot_id, r.base_cm, r.summit_cm, r.fetched_at, r.open_flag FROM snow_resort_report r
+    for r in conn.execute("""SELECT r.spot_id, r.base_cm, r.summit_cm, r.fetched_at, r.open_flag,
+                                    r.lifts_open, r.lifts_total, r.runs_open, r.runs_total FROM snow_resort_report r
                              JOIN (SELECT spot_id, max(fetched_at) m FROM snow_resort_report GROUP BY spot_id) l
                                ON l.spot_id = r.spot_id AND l.m = r.fetched_at"""):
-        out.setdefault(r[0], {}).update(resort_base=r[1], resort_summit=r[2], report_at=r[3], open_flag=r[4])
+        out.setdefault(r[0], {}).update(resort_base=r[1], resort_summit=r[2], report_at=r[3], open_flag=r[4],
+                                        lifts_open=r[5], lifts_total=r[6], runs_open=r[7], runs_total=r[8])
     return out
 
 
@@ -1212,10 +1214,12 @@ def api_snow(q):
             if r[0] in days:
                 days[r[0]]["resort_new"] = r[1]
         # Resort base depth: the last report read on each day (Eastern date of the read).
-        for r in conn.execute("""SELECT substr(fetched_at, 1, 10) d, base_cm, mid_cm, summit_cm, open_flag, max(fetched_at)
+        for r in conn.execute("""SELECT substr(fetched_at, 1, 10) d, base_cm, mid_cm, summit_cm, open_flag, max(fetched_at),
+                                        lifts_open, lifts_total, runs_open, runs_total
                                  FROM snow_resort_report WHERE spot_id=? GROUP BY d""", (spot_id,)):
             if r[0] in days:
-                days[r[0]].update(resort_base=r[1], resort_mid=r[2], resort_summit=r[3], open_flag=r[4])
+                days[r[0]].update(resort_base=r[1], resort_mid=r[2], resort_summit=r[3], open_flag=r[4],
+                                  lifts_open=r[6], lifts_total=r[7], runs_open=r[8], runs_total=r[9])
         info_out = {k: i[k] for k in ("lat", "lon", "tz", "base_m", "summit_m", "mid_m", "resolved_at")}
         info_out["sf"], info_out["sf_elev"] = i.get("sf"), json.loads(i["sf_elev"]) if i.get("sf_elev") else None
         out.update(spot=sp, info=info_out,

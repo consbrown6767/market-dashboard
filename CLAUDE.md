@@ -111,6 +111,7 @@ the roadmap's step 3 or 4 needs the owner's OK before building.
 - Snow tab (since 2026-11-26): `collectors/snow_collector.py` (job `snow`, every 3 h), spots in
   `shared/snow_spots.json` (read in place; the tab's + button edits it and kicks the job), page `dashboard/static/snow.js`.
   Every value is filed under a "ski day" (snow in the 24 h to 7 am). Forecast rows are never edited.
+  Runs and lifts open (from the resort report) since 2026-12-04.
 - News tab (since 2026-11-10): `collectors/news_collector.py` (job `news`, every 15 min; sources, topics
   and alert words in `shared/news_feeds.json`; outlet ratings 0-100 and story trust from `shared/source_ratings.json`,
   sourced from MBFC and Ad Fontes: change a rating's inputs there, then `install.sh` and `news_collector.py rescore`), `collectors/shipping_collector.py` (job `shipping`, IMF

@@ -161,6 +161,9 @@
     for (const st of sp.stations || []) {
       cells.push([`${NETWORK[st.network]}`, snow(st.total), `${st.name}, ${elev(st.elev_m)}, ${dist(st.km)} away${st.network === "cocorahs" || st.network === "eccc" ? ", measured" : ", estimated from depth rise"}`]);
     }
+    if (isNum(sp.runs_total) && sp.runs_total > 0) {
+      cells.push([`Runs open`, ofTotal(sp.runs_open, sp.runs_total), `${Math.round((100 * (sp.runs_open || 0)) / sp.runs_total)}% · lifts ${ofTotal(sp.lifts_open, sp.lifts_total)} · resort report`]);
+    }
     cells.push([`Base (resort)`, depth(lastReport?.resort_base), lastReport ? `summit ${depth(lastReport.resort_summit)} · ${dayName(lastReport.date)}` : "not reported yet (closed?)"]);
     for (const st of (sp.stations || []).filter((s) => isNum(s.depth))) {
       cells.push([`On the ground`, depth(st.depth), `${st.name} · ${dayName(st.depth_date)}`]);
@@ -249,6 +252,7 @@
     if (isNum(v.rain) && v.rain > 0) snowRows.push(["Rain (model)", rain(v.rain), ""]);
 
     const ground = [];
+    if (isNum(day.runs_total) && day.runs_total > 0) ground.push(["Runs / lifts open", `${ofTotal(day.runs_open, day.runs_total)} · ${ofTotal(day.lifts_open, day.lifts_total)}`, "resort report, last read that day"]);
     if (isNum(day.resort_base) || isNum(day.resort_summit)) ground.push(["Resort base / summit", `${depth(day.resort_base)} / ${depth(day.resort_summit)}`, "resort report"]);
     for (const st of sts) {
       const x = day.stations[key(st)];
@@ -323,19 +327,22 @@
   }
   new ResizeObserver(() => { state.depthChart?.timeScale().fitContent(); state.tempChart?.timeScale().fitContent(); }).observe($("#sn-depth-chart"));
 
+  // Runs / lifts open from the resort's report, "3 / 68" (counts start 2026-12-04).
+  const ofTotal = (o, t) => (isNum(o) && isNum(t) && t > 0 ? `${o} / ${t}` : "–");
+
   // ---------- all resorts
   function drawResorts() {
     const spots = state.data.spots;
     $("#sn-resorts-n").textContent = spots.length;
     const regions = [...new Set(spots.map((s) => s.region || "Other"))];
-    $("#sn-resorts").innerHTML = `<table><thead><tr><th>Resort</th><th title="Resort's own reports since tracking began">Resort season</th><th>Resort base</th><th>Mountain station season</th><th>Station depth</th><th>Station</th><th>Status</th><th></th></tr></thead><tbody>${regions.map((g) =>
-      `<tr><td colspan="8" class="sn-group">${esc(g)}</td></tr>` + spots.filter((s) => (s.region || "Other") === g).map((s) => {
+    $("#sn-resorts").innerHTML = `<table><thead><tr><th>Resort</th><th title="Resort's own reports since tracking began">Resort season</th><th>Resort base</th><th>Mountain station season</th><th>Station depth</th><th>Station</th><th>Status</th><th title="Runs open / total, from the resort's report">Runs</th><th title="Lifts open / total, from the resort's report">Lifts</th><th></th></tr></thead><tbody>${regions.map((g) =>
+      `<tr><td colspan="10" class="sn-group">${esc(g)}</td></tr>` + spots.filter((s) => (s.region || "Other") === g).map((s) => {
         const st = (s.stations || []).find((x) => MOUNTAIN.has(x.network)) || (s.stations || [])[0];
         const open = s.open_flag === 1 ? `<span class="pos">open</span>` : s.open_flag === 2 ? `<span class="dim">closed</span>` : "";
         return `<tr class="clickable ${s.id === state.spot ? "selected" : ""}" data-sn-spot="${esc(s.id)}"><td>${esc(s.name)}</td>
           <td>${snow(s.resort_total)}</td><td>${depth(s.resort_base)}</td><td>${snow(st?.total)}</td><td>${depth(st?.depth)}</td>
           <td class="dim" style="text-align:left">${st ? `${esc(st.name)} · ${esc(NETWORK[st.network])} · ${dist(st.km)}` : s.ready ? "none nearby" : "setting up…"}</td>
-          <td>${open}</td><td><button class="chip" data-sn-remove="${esc(s.id)}" title="Remove from the list">×</button></td></tr>`; }).join("")).join("")}</tbody></table>`;
+          <td>${open}</td><td>${ofTotal(s.runs_open, s.runs_total)}</td><td>${ofTotal(s.lifts_open, s.lifts_total)}</td><td><button class="chip" data-sn-remove="${esc(s.id)}" title="Remove from the list">×</button></td></tr>`; }).join("")).join("")}</tbody></table>`;
   }
 
   function drawAll() {

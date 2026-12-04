@@ -1,6 +1,6 @@
 # Market Dashboard: the complete reference
 
-*Last updated 2026-11-30 by Claude. One place for everything about this project: what it is, the data,
+*Last updated 2026-12-04 by Claude. One place for everything about this project: what it is, the data,
 the prediction models, the research, the political game machine, how it all runs, and the rules agreed
 along the way. What changed and when is in the change log (section 17). The plan from here is in
 `docs/ROADMAP.md`.*
@@ -1076,6 +1076,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-12-04:** the Snow tab records each resort's runs and lifts open (from its OnTheSnow report), shown in the resort list, season panel and day details.
 - **2026-11-30:** the Snow tab (built 2026-11-26 by mistake in the old iCloud copy, whose install script then put six old collectors and the old dashboard back into service) moved into this repo and everything reinstalled from here; the iCloud copy's CLAUDE.md now opens with a warning.
 - **2026-11-30:** Doctor Copper tested and failed (`collectors/doctor_copper.py`, `docs/doctor-copper/`). The owner's own forecast logged: Van Hollen 50% for the Dec 1 vote (prediction 94161).
 - **2026-11-24:** megacap crash ladder tested: too few cases, the ladder lost money (`collectors/crash_ladder.py`, `docs/megacap-crash-ladder/`).

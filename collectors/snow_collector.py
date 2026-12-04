@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS snow_resort_daily (
 CREATE TABLE IF NOT EXISTS snow_resort_report (
     spot_id TEXT, fetched_at TEXT, report_updated TEXT, base_cm REAL, mid_cm REAL, summit_cm REAL,
     last24_cm REAL, last48_cm REAL, last72_cm REAL, open_flag INTEGER, opening_date TEXT, closing_date TEXT,
+    lifts_open INTEGER, lifts_total INTEGER, runs_open INTEGER, runs_total INTEGER,
     PRIMARY KEY (spot_id, fetched_at)
 );
 """
@@ -700,10 +701,15 @@ def resort_report(db, spot_id: str, path: str, now: str) -> int:
     snow = deref(objs, r.get("snow")) or {}
     status = deref(objs, r.get("status")) or {}
     recent = [deref(objs, x) for x in (deref(objs, r.get("recent")) or [])]
-    db.execute("INSERT OR REPLACE INTO snow_resort_report VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    lifts = deref(objs, r.get("lifts")) or {}
+    runs = deref(objs, r.get("runs")) or {}
+    db.execute("""INSERT OR REPLACE INTO snow_resort_report (spot_id, fetched_at, report_updated, base_cm, mid_cm, summit_cm,
+                  last24_cm, last48_cm, last72_cm, open_flag, opening_date, closing_date,
+                  lifts_open, lifts_total, runs_open, runs_total) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                (spot_id, now, r.get("updatedAt"), snow.get("base"), snow.get("middle"), snow.get("summit"),
                 snow.get("last24"), snow.get("last48"), snow.get("last72"), status.get("openFlag"),
-                status.get("openingDate"), status.get("closingDate")))
+                status.get("openingDate"), status.get("closingDate"),
+                lifts.get("open"), lifts.get("total"), runs.get("open"), runs.get("total")))
     n = 1
     for x in recent:
         if isinstance(x, dict) and x.get("date") and x.get("snow") is not None:
@@ -730,6 +736,10 @@ def main() -> int:
     for col in ("sf", "sf_elev"):  # added 2026-11-26, after the table was first made
         if col not in have_cols:
             db.execute(f"ALTER TABLE snow_spot_info ADD COLUMN {col} TEXT")
+    have_cols = {r[1] for r in db.execute("PRAGMA table_info(snow_resort_report)")}
+    for col in ("lifts_open", "lifts_total", "runs_open", "runs_total"):  # added 2026-12-04 (resort's own counts)
+        if col not in have_cols:
+            db.execute(f"ALTER TABLE snow_resort_report ADD COLUMN {col} INTEGER")
     run_id = start_run(db, "snow")
     now = datetime.now(ET).isoformat(timespec="seconds")
     notes, problems, total = [], [], 0

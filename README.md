@@ -509,6 +509,8 @@ page `dashboard/static/snow.js`. Resorts are listed in `shared/snow_spots.json`,
 - **Resort reports** come from OnTheSnow's pages (no API): new snow per day for the last 8 days, base / mid /
   summit depth, open or closed, about 4 times a day. Resort season totals count from the first day stored
   (2026-11-18 for the first 36), since OnTheSnow doesn't publish this season's running total.
+- **Runs and lifts open** (since 2026-12-04): from the same report, stored with each read (`lifts_open`, `lifts_total`,
+  `runs_open`, `runs_total` in `snow_resort_report`). Shown in the resort list, the season panel and each day's details.
 - **Season totals** on the tab: the night-before forecasts added up, the next 16 days still to come, each
   station's total, and the resort's own reports.
 - **Snow quality flags:** rain (≥2 mm in the model), refreeze (above 1 °C the day before, below −1 °C overnight:
