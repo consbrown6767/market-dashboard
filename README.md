@@ -125,6 +125,8 @@ dashboard/    server.py (read-only JSON API + static files) and static/ (the pag
 shared/       watchlist.json (options symbols collected), pairs.json (spreads), watchlists.json (your custom watchlists)
 docs/         project notes
 research/     one-off studies, run by hand; they print a report and store nothing (see below)
+AGENTS.md     the map for Claude (CLAUDE.md imports it); _shared/ rules, areas/ one CONTEXT.md per part,
+              _templates/study/ (plan, run, write-up), _tools/ (study_index.py -> docs/INDEX.md)
 backups/      nightly compressed copy of the database
 ```
 

@@ -1,14 +1,14 @@
 # Market Dashboard: the complete reference
 
-*Last updated 2026-12-04 by Claude. One place for everything about this project: what it is, the data,
+*Last updated 2026-12-05 by Claude. One place for everything about this project: what it is, the data,
 the prediction models, the research, the political game machine, how it all runs, and the rules agreed
 along the way. What changed and when is in the change log (section 17). The plan from here is in
 `docs/ROADMAP.md`.*
 
 Kept up to date: any change to something described here is written into this file in the same piece
-of work (the rule is in `CLAUDE.md`). Fast-moving numbers (row counts, odds, results) are snapshots
+of work (the rule is in `_shared/upkeep.md`). Fast-moving numbers (row counts, odds, results) are snapshots
 from the date above; the dashboard always has the live ones. The detailed documents remain the source
-of truth for their parts: `README.md` (how it runs), `CLAUDE.md` (short notes and rules),
+of truth for their parts: `README.md` (how it runs), `AGENTS.md` (the map for Claude: where to go for each kind of task, with `_shared/` for rules and `areas/` for each part),
 `docs/spx-move/README.md` (S&P model), `docs/stock-direction/` (stock direction model: `PLAN.md` fixed before results, `README.md` results), `docs/gamma-strategy/` (breakout tracker), `politics/HANDOFF.md`
 and `politics/PLAN.md` (political machine).
 
@@ -88,7 +88,8 @@ Three principles hold everything together:
 | Political machine (running copy and data) | `~/MarketData/politics/` (44 MB) | `install.sh` refreshes the code, never touches `data/`, `kalshi/`, `outputs/` |
 | Alpaca keys | `~/.config/market-dashboard/alpaca.env` | Free paper account. Never printed, never in this folder |
 | Phone alert channel | `~/.config/market-dashboard/alert.env` | The channel name is the only secret |
-| Backups | `backups/` in this folder | Nightly at 20:30, see section 6.4 |
+| Backups | `backups/` in the old iCloud folder `Vibe Coding/Market Dashboard/` | Nightly at 20:30, see section 6.4 |
+| Instructions for Claude | `AGENTS.md` (imported by `CLAUDE.md`), `_shared/` (rules for every task), `areas/<area>/CONTEXT.md` (one sheet per part), `_templates/study/` (plan, run, write-up), `_tools/` (`study_index.py` writes `docs/INDEX.md`; `walk-test.md`) | Added 2026-12-05. No code moved |
 | Originals of the gamma strategy and political machine | `Vibe Coding/box of scraps/` | Copied (not moved) on 2026-11-06. The copies here are the live ones; the originals no longer update |
 
 Configuration files in `shared/`:
@@ -101,7 +102,7 @@ Configuration files in `shared/`:
 | `release_dates.json` | CPI and jobs-report dates from BLS, past and scheduled through Dec 2027 |
 | `watchlists.json` | Your own named watchlists (created when you first save one; none saved yet) |
 
-*Note:* `CLAUDE.md` says you added an NVDA-AMD pair, but `pairs.json` holds only the three pairs above
+*Note:* the old `CLAUDE.md` said you added an NVDA-AMD pair, but `pairs.json` holds only the three pairs above
 and no NVDA/AMD bars are stored for the Spreads tab. It may have been removed with the × on its chip.
 
 ### The jobs (all times Eastern, Mac local time)
@@ -1076,6 +1077,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-12-05:** instructions for Claude reorganized in the ICM style (owner's OK): `CLAUDE.md` now imports a short `AGENTS.md` map; rules moved to `_shared/`; one `CONTEXT.md` per area in `areas/`; new studies start from `_templates/study/` (plan, run, write-up, each with a check and a status line); `_tools/study_index.py` generates `docs/INDEX.md` and checks the Research list. No code, job or data changed.
 - **2026-12-04:** the Snow tab records each resort's runs and lifts open (from its OnTheSnow report), shown in the resort list, season panel and day details.
 - **2026-11-30:** the Snow tab (built 2026-11-26 by mistake in the old iCloud copy, whose install script then put six old collectors and the old dashboard back into service) moved into this repo and everything reinstalled from here; the iCloud copy's CLAUDE.md now opens with a warning.
 - **2026-11-30:** Doctor Copper tested and failed (`collectors/doctor_copper.py`, `docs/doctor-copper/`). The owner's own forecast logged: Van Hollen 50% for the Dec 1 vote (prediction 94161).
