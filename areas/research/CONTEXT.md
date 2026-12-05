@@ -32,7 +32,7 @@ Shared helpers: `collectors/vol_managed.py` (`load`, `monthly`).
 | constant-leverage, nvda-otm-calls | findings, not trading rules |
 
 **Already covered, so check before proposing:** credit spreads (BAA − AAA default spread) were among macro-timing's
-inputs (`docs/macro-timing/`), back to the 1920s via `gw_monthly`; `docs/INDEX.md` lists every study, and
+inputs (`docs/macro-timing/`), from 1919 in `gw_monthly`; `docs/INDEX.md` lists every study, and
 `grep -ril <word> docs/*/PLAN.md` finds which ones used an input.
 
 **Used-up "vaults"** (don't test on them again): 2006-2026 (exploration), the FX, bond and country holdouts.
