@@ -24,7 +24,7 @@
   };
   const sq = (d) => {
     const tip = `${dfull(d.date)}: ${pct(d.prob)} dry. ${d.reason}`;
-    return `<span class="cl-sq ${d.color}${d.past ? " past" : ""}" title="${esc(tip)}">${d.no ? "✕" : pct(d.prob)}</span>`;
+    return `<span class="cl-sq ${d.color}${d.past ? " past" : ""}" title="${esc(tip)}">${!d.no ? pct(d.prob) + (d.seep === "running" ? "~" : "") : /^(snow|seeps likely frozen)/.test(d.no) ? "❄" : "✕"}</span>`;
   };
   const repTag = (r) => (r ? `<span class="cl-tag ${r.status}">${esc(r.status)}</span> <span class="dim">${esc(dfull(r.date))}</span>` : `<span class="dim">–</span>`);
 
@@ -87,7 +87,9 @@
       + row("Last real rain", (x) => (x.last_rain_in != null ? `${inch(x.last_rain_in)}, ${f0(x.hours_since_rain)}h ago` : "none in 7d"), `An event of at least ${d.settings.rain_min_in}″`)
       + row("Drying done / owed h", (x) => `${x.drying_earned_h} / ${x.drying_owed_h}`, "Good-drying hours earned since that rain / still needed (seepage multiplier included)")
       + row("Sun on face h", (x) => x.sun_hours, "Full-sun-equivalent hours on the face since the last real rain")
-      + `</tbody></table><div class="note" style="margin-top:4px">Seepage multiplier ×${c.seep_mult}. Hover a square for its one-line reason. ★ best · ☆ backup.</div>`;
+      + row("Seeps", (x) => `<span class="${x.seep === "quiet" ? "dim" : "neg"}">${x.seep}</span> ${x.seep_index_in.toFixed(1)}″`, `Seep index: inches of rain + snowmelt still soaked into the hillside (drains by half every ${d.settings.seep_half_life_days} days). Running at ${d.settings.seep_running_in[c.seepage]}″ or more for a ${c.seepage} crag; frozen = running plus a hard freeze`)
+      + row("Snowpack / melt 24h", (x) => `${x.snowpack_in.toFixed(2)} / ${x.melt_24h_in.toFixed(2)}″`, "Water held in the modeled snowpack, and melt in the past 24 h (inches of water)")
+      + `</tbody></table><div class="note" style="margin-top:4px">Seepage multiplier ×${c.seep_mult}. ~ = seeps likely running (dry chance capped at ${pct(d.settings.seep_cap)}), ❄ = snow on the ground or seeps frozen, ✕ = rain 9am–4pm. Hover a square for its reason. ★ best · ☆ backup.</div>`;
 
     h += `<div class="cl-h">NWS forecast${c.nws.office ? ` (office ${esc(c.nws.office)})` : ""}</div><div class="cl-nws">`
       + (c.nws.error ? `<div class="neg">${esc(c.nws.error)}</div>` : "")

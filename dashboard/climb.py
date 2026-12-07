@@ -1,7 +1,7 @@
 """Climb tab: which day this week each crag is most likely to be DRY.
 
 Data, fetched on demand when the tab is opened and cached on disk (cache_minutes, default 60):
-  - Open-Meteo forecast API, 7 past days + 8 ahead, hourly, one request for all crags. Past rain is the
+  - Open-Meteo forecast API, history_days (30) past days + 8 ahead, hourly, one request for all crags. Past rain is the
     weather model's estimate ("modeled"), not a rain gauge.
   - NWS api.weather.gov: /points -> text forecast, and active alerts for the point.
 Nothing goes in the database. Field reports (wet / dry / partly) are saved to shared/climb_reports.json.
@@ -11,6 +11,10 @@ The dryness model is a transparent running tally, hour by hour, settings in shar
     inches, times the crag's seepage multiplier (HIGH = 2x MEDIUM). Owed hours carry over between storms.
   - Every dry hour pays some back: a small base, plus sun when it is on the face (by aspect), wind, and dry air
     (temperature minus dew point). Very humid hours count little; days with a high under cold_high_f count half.
+  - Snow builds a snowpack (no drying while it snows); its melt (degree-hours above 32F) counts like rain.
+  - Seep check (groundwater, separate from the face drying): rain + melt soak into a "seep index" that drains with
+    a half-life. Over the crag's threshold = seeps running (dry chance capped at seep_cap); running seeps plus a
+    hard freeze = ice (NO). Snow on the ground = NO.
   - A day's dry probability, judged at midday of the climbing window, = hours dried since the last real rain /
     (hours dried + hours still owed). Forecast rain in the climbing window = automatic NO.
 """
@@ -80,13 +84,13 @@ def _cached(key: str, minutes: float, fetch):
     return data, time.time(), False
 
 
-def open_meteo(crags: list[dict], minutes: float):
-    coords = "|".join(f"{c['lat']:.4f},{c['lon']:.4f}" for c in crags)
+def open_meteo(crags: list[dict], minutes: float, S: dict):
+    coords = f"{S['history_days']}|" + "|".join(f"{c['lat']:.4f},{c['lon']:.4f}" for c in crags)
     key = "openmeteo_" + hashlib.sha1(coords.encode()).hexdigest()[:12]  # new cache when the crag list changes
     q = urllib.parse.urlencode({
         "latitude": ",".join(str(c["lat"]) for c in crags), "longitude": ",".join(str(c["lon"]) for c in crags),
         "hourly": HOURLY, "daily": "precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min",
-        "past_days": 7, "forecast_days": 8, "timezone": "America/New_York", "temperature_unit": "fahrenheit",
+        "past_days": S["history_days"], "forecast_days": 8, "timezone": "America/New_York", "temperature_unit": "fahrenheit",
         "wind_speed_unit": "mph", "precipitation_unit": "inch"})
     data, at, stale = _cached(key, minutes, lambda: _get(f"https://api.open-meteo.com/v1/forecast?{q}"))
     return (data if isinstance(data, list) else [data]), at, stale
@@ -149,25 +153,40 @@ def score_crag(crag: dict, om: dict, S: dict, now: datetime) -> dict:
     dv = om["daily"]
     highs = dict(zip(dv["time"], dv["temperature_2m_max"]))
     seep = S["seepage_multiplier"].get(crag.get("seepage", "MEDIUM"), 1.0)
+    # Precipitation at or below rain_snow_f falls as snow: it builds a snowpack instead of wetting the rock now.
+    for h in hours:
+        p = _n(h["precipitation"])
+        h["liquid"] = p if _n(h["temperature_2m"]) > S["rain_snow_f"] else 0.0
+        h["snow"] = p - h["liquid"]
 
     # Rain events: wet hours, allowing dry gaps of up to 3 h inside one event.
     events, cur = [], None
     for i, h in enumerate(hours):
-        if _n(h["precipitation"]) >= WET_IN:
+        if h["liquid"] >= WET_IN:
             if cur and i - cur["end"] <= 4:
-                cur["end"], cur["total"] = i, cur["total"] + h["precipitation"]
+                cur["end"], cur["total"] = i, cur["total"] + h["liquid"]
             else:
-                cur = {"start": i, "end": i, "total": h["precipitation"]}
+                cur = {"start": i, "end": i, "total": h["liquid"]}
                 events.append(cur)
     for e in events:
         e["big"] = e["total"] >= S["rain_min_in"]
     ev_at = {e["start"]: e for e in events}
 
     # Running tally, hour by hour: owed (drying hours still needed), earned since the last big event, sun on face.
+    # Also: the snowpack (inches of water in it), melt by degree-hours, and the seep index (rain + melt soaking
+    # into the hillside, draining away with a half-life of seep_half_life_days).
     owed, earned, sun_h, last_big = 0.0, 0.0, 0.0, None
+    swe, seep_idx, melt_24 = 0.0, 0.0, []
+    drain = 0.5 ** (1 / (S["seep_half_life_days"] * 24))
     state = []
     for i, h in enumerate(hours):
-        p = _n(h["precipitation"])
+        p, t = h["liquid"], _n(h["temperature_2m"])
+        swe += h["snow"]
+        melt = min(swe, S["melt_in_per_f_day"] * (t - 32) / 24) if t > 32 and swe > 0 else 0.0
+        swe -= melt
+        seep_idx = seep_idx * drain + p + melt
+        melt_24 = (melt_24 + [melt])[-24:]
+        owed += S["dry_hours_per_inch"] * melt * seep  # melt water runs down the face like rain
         if i in ev_at and ev_at[i]["big"]:
             owed += S["dry_hours_base"] * seep
         if p >= WET_IN:
@@ -175,6 +194,8 @@ def score_crag(crag: dict, om: dict, S: dict, now: datetime) -> dict:
             ev = next(e for e in events if e["start"] <= i <= e["end"])
             if ev["big"]:
                 earned, sun_h, last_big = 0.0, 0.0, ev
+        elif h["snow"] >= WET_IN:
+            pass  # snowing: no drying this hour
         else:
             d, sun = drying_hour(h, crag, S, highs.get(h["time"][:10]))
             pay = min(d, owed)
@@ -182,7 +203,7 @@ def score_crag(crag: dict, om: dict, S: dict, now: datetime) -> dict:
             if last_big is not None:
                 earned += d
                 sun_h += sun
-        state.append((owed, earned, sun_h, last_big))
+        state.append((owed, earned, sun_h, last_big, seep_idx, swe, sum(melt_24)))
 
     idx = {h["time"]: i for i, h in enumerate(hours)}
     c0, c1 = S["climb_hours"]
@@ -195,7 +216,7 @@ def score_crag(crag: dict, om: dict, S: dict, now: datetime) -> dict:
         if mid not in idx:
             continue
         i_mid = idx[mid]
-        owed_m, earned_m, sun_m, ev = state[i_mid]
+        owed_m, earned_m, sun_m, ev, seep_m, swe_m, melt_m = state[i_mid]
         window = [hours[idx[f"{ds}T{hr:02d}:00"]] for hr in range(c0 + 1, c1 + 1) if f"{ds}T{hr:02d}:00" in idx]
         win_rain = sum(_n(h["precipitation"]) for h in window)
         win_pop = max((_n(h["precipitation_probability"]) for h in window), default=0)
@@ -208,8 +229,22 @@ def score_crag(crag: dict, om: dict, S: dict, now: datetime) -> dict:
             prob = 1.0
         else:
             prob = earned_m / (earned_m + owed_m)
+        # Seep check: seeps running when the hillside has soaked up more than the crag's threshold;
+        # frozen into ice when they run and it has been well below freezing with a cold climbing window.
+        running = seep_m >= S["seep_running_in"].get(crag.get("seepage", "MEDIUM"), 2.0)
+        low_24 = min(_n(hours[j]["temperature_2m"]) for j in range(max(0, i_mid - 23), i_mid + 1))
+        win_high = max((_n(h["temperature_2m"]) for h in window), default=None)
+        frozen = running and low_24 <= S["ice_low_f"] and win_high is not None and win_high <= S["ice_high_f"]
+        snowy = swe_m >= S["snow_on_ground_in"]
+        seep_status = "frozen" if frozen else "running" if running else "quiet"
         if no:
             prob = 0.0
+        elif snowy:
+            prob, no = 0.0, f"snow on the ground (about {swe_m:.2f}″ of water in it, modeled)"
+        elif frozen:
+            prob, no = 0.0, f"seeps likely frozen into ice (low {low_24:.0f}°F, climbing-hours high {win_high:.0f}°F)"
+        elif running:
+            prob = min(prob, S["seep_cap"])
         since_h = (i_mid - ev["end"]) if ev else None
         winds = [_n(h["wind_speed_10m"]) for h in hours[(ev["end"] + 1 if ev else max(0, i_mid - 72)):i_mid + 1]] or [0]
         avg_wind = sum(winds) / len(winds)
@@ -224,11 +259,13 @@ def score_crag(crag: dict, om: dict, S: dict, now: datetime) -> dict:
             if ev:
                 reason = (f"{since_h / 24:.1f} days since {ev['total']:.2f}″ rain, {sun_m:.0f} h of sun on the face, {windword}")
             else:
-                reason = f"no rain ≥{S['rain_min_in']}″ in the data (7 days back), {windword}"
+                reason = f"no rain ≥{S['rain_min_in']}″ in the data ({S['history_days']} days back), {windword}"
             if owed_m > 0.5:
                 reason += f"; still ~{owed_m:.0f} drying h short"
             if high is not None and high < S["cold_high_f"]:
                 reason += f"; cold (high {high:.0f}°F) slows drying"
+            if running:
+                reason += f"; seeps likely running ({seep_m:.2f}″ soaked into the hillside)"
         past = d == today and now.hour >= c1
         days.append({
             "date": ds, "high_f": high, "low_f": dict(zip(dv["time"], dv["temperature_2m_min"])).get(ds),
@@ -237,7 +274,8 @@ def score_crag(crag: dict, om: dict, S: dict, now: datetime) -> dict:
             "rain_24h": before(24), "rain_48h": before(48), "rain_72h": before(72),
             "last_rain_in": round(ev["total"], 2) if ev else None, "last_rain_end": hours[ev["end"]]["time"] if ev else None,
             "hours_since_rain": since_h, "drying_earned_h": round(earned_m, 1), "drying_owed_h": round(owed_m, 1),
-            "sun_hours": round(sun_m, 1), "prob": round(prob, 2), "no": no, "rank": round(rank, 2), "reason": reason,
+            "sun_hours": round(sun_m, 1), "seep_index_in": round(seep_m, 2), "seep": seep_status,
+            "snowpack_in": round(swe_m, 2), "melt_24h_in": round(melt_m, 2), "prob": round(prob, 2), "no": no, "rank": round(rank, 2), "reason": reason,
             "color": "green" if prob >= S["green_at"] else "yellow" if prob >= S["yellow_at"] else "red",
             "past": past})
 
@@ -284,7 +322,7 @@ def build() -> dict:
     with _build_lock:
         crags, S = load_config()
         now = datetime.now(TZ)
-        om, om_at, om_stale = open_meteo(crags, S["cache_minutes"])
+        om, om_at, om_stale = open_meteo(crags, S["cache_minutes"], S)
         with ThreadPoolExecutor(max_workers=6) as pool:
             nws_all = list(pool.map(lambda c: nws(c, S["cache_minutes"]), crags))
     reports = sorted(load_reports(), key=lambda r: (r["date"], r["logged_at"]), reverse=True)
