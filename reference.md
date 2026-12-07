@@ -1081,8 +1081,8 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
-- **2026-12-05:** instructions for Claude reorganized in the ICM style (owner's OK): `CLAUDE.md` now imports a short `AGENTS.md` map; rules moved to `_shared/`; one `CONTEXT.md` per area in `areas/`; new studies start from `_templates/study/` (plan, run, write-up, each with a check and a status line); `_tools/study_index.py` generates `docs/INDEX.md` and checks the Research list. No code, job or data changed.
 - **2026-12-07:** Climb tab added: dry-rock forecast for 15 crags (Open-Meteo + NWS on demand), settings in `shared/climb_crags.json`, field reports in `shared/climb_reports.json`. The dryness model is Claude's heuristic (rules from the owner's brief), untested against field reports so far.
+- **2026-12-05:** instructions for Claude reorganized in the ICM style (owner's OK): `CLAUDE.md` now imports a short `AGENTS.md` map; rules moved to `_shared/`; one `CONTEXT.md` per area in `areas/`; new studies start from `_templates/study/` (plan, run, write-up, each with a check and a status line); `_tools/study_index.py` generates `docs/INDEX.md` and checks the Research list. No code, job or data changed.
 - **2026-12-04:** the Snow tab records each resort's runs and lifts open (from its OnTheSnow report), shown in the resort list, season panel and day details.
 - **2026-11-30:** the Snow tab (built 2026-11-26 by mistake in the old iCloud copy, whose install script then put six old collectors and the old dashboard back into service) moved into this repo and everything reinstalled from here; the iCloud copy's CLAUDE.md now opens with a warning.
 - **2026-11-30:** Doctor Copper tested and failed (`collectors/doctor_copper.py`, `docs/doctor-copper/`). The owner's own forecast logged: Van Hollen 50% for the Dec 1 vote (prediction 94161).
