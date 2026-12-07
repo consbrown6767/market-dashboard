@@ -36,6 +36,7 @@ overview. The plan is `docs/ROADMAP.md`.
 | "what are the odds of X", "log my forecast", "how did my forecast do" | `areas/forecasts/CONTEXT.md` |
 | "how is model X doing", Scorecard, S&P move size, stock direction, paper record | `areas/scorecard/CONTEXT.md` |
 | ski conditions, snowfall, snowmaking, a resort's runs and lifts | `areas/snow/CONTEXT.md` |
+| climbing conditions, a crag, field reports, the dry-rock model | `dashboard/climb.py` (its top comment), settings `shared/climb_crags.json` |
 | "what's going on with X", news, shipping, Hormuz, the Fed calendar | `areas/news/CONTEXT.md` |
 | "why did the market move", options, spreads, Polymarket, the Today tab, economy gauges | `areas/markets/CONTEXT.md` (then `areas/news/` for headlines) |
 | phone alerts, a failed job, dashboard down, installing, backups, disk space | `areas/ops/CONTEXT.md` |

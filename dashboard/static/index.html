@@ -21,6 +21,7 @@
         <button class="tab" data-view="research">Research</button>
         <button class="tab" data-view="news">News</button>
         <button class="tab" data-view="snow">Snow</button>
+        <button class="tab" data-view="climb">Climb</button>
         <button class="tab" data-view="events">Events</button>
         <button class="tab" data-view="status">Status</button>
       </nav>
@@ -320,6 +321,29 @@
       </div>
     </section>
 
+    <!-- CLIMB: which day each crag is likely dry. Model + data: dashboard/climb.py; crags and settings: shared/climb_crags.json -->
+    <section class="view" id="view-climb">
+      <div class="toolbar">
+        <span class="toolbar-label">Best bet this week</span><span id="cl-bestbet" class="cl-bestbet">–</span>
+        <span class="dim" id="cl-asof" style="margin-left:auto"></span>
+      </div>
+      <div class="grid" data-layout="climb">
+        <div class="panel col-all compact" data-panel="cl-summary">
+          <div class="panel-header"><div class="panel-header-left"><span class="panel-title">All crags · chance the rock is dry</span><span class="panel-count" id="cl-n">–</span></div><span class="badge" id="cl-badge">–</span></div>
+          <div class="panel-content flush" id="cl-summary"></div>
+          <div class="panel-foot">Each square is a day (midday of 9am–4pm): green = likely dry, yellow = maybe, red = likely wet, ✕ = rain forecast during climbing hours. Click a crag for its details. Rain is the Open-Meteo weather model's estimate, not a rain gauge.</div>
+        </div>
+        <div class="panel col-3 tall" data-panel="cl-detail" style="--h:720px">
+          <div class="panel-header"><div class="panel-header-left"><span class="panel-title" id="cl-detail-title">Crag</span><span id="cl-detail-badges"></span></div><select class="search" id="cl-pick" style="width:200px"></select></div>
+          <div class="panel-content" id="cl-detail"></div>
+        </div>
+        <div class="panel col-1 tall" data-panel="cl-reports" style="--h:720px">
+          <div class="panel-header"><div class="panel-header-left"><span class="panel-title">Field reports</span><span class="panel-count" id="cl-rep-n">–</span></div></div>
+          <div class="panel-content" id="cl-reports"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="view" id="view-events">
       <div class="toolbar">
         <span class="toolbar-label">Group</span><span id="grp-chips"></span>
@@ -496,5 +520,6 @@
   <script src="/research.js"></script>
   <script src="/news.js"></script>
   <script src="/snow.js"></script>
+  <script src="/climb.js"></script>
 </body>
 </html>

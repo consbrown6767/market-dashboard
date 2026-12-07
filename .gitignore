@@ -14,3 +14,5 @@ __pycache__/
 .DS_Store
 .Rhistory
 .claude/settings.local.json
+# The owner's climbing field reports (data, kept out of git)
+shared/climb_reports.json

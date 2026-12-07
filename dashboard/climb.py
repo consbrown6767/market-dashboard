@@ -1,0 +1,320 @@
+"""Climb tab: which day this week each crag is most likely to be DRY.
+
+Data, fetched on demand when the tab is opened and cached on disk (cache_minutes, default 60):
+  - Open-Meteo forecast API, 7 past days + 8 ahead, hourly, one request for all crags. Past rain is the
+    weather model's estimate ("modeled"), not a rain gauge.
+  - NWS api.weather.gov: /points -> text forecast, and active alerts for the point.
+Nothing goes in the database. Field reports (wet / dry / partly) are saved to shared/climb_reports.json.
+
+The dryness model is a transparent running tally, hour by hour, settings in shared/climb_crags.json:
+  - Rain adds "drying hours owed": (dry_hours_base, for events of rain_min_in or more) + dry_hours_per_inch x
+    inches, times the crag's seepage multiplier (HIGH = 2x MEDIUM). Owed hours carry over between storms.
+  - Every dry hour pays some back: a small base, plus sun when it is on the face (by aspect), wind, and dry air
+    (temperature minus dew point). Very humid hours count little; days with a high under cold_high_f count half.
+  - A day's dry probability, judged at midday of the climbing window, = hours dried since the last real rain /
+    (hours dried + hours still owed). Forecast rain in the climbing window = automatic NO.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+PROJECT = Path(__file__).resolve().parent.parent
+CRAGS_PATH = PROJECT / "shared" / "climb_crags.json"
+REPORTS_PATH = PROJECT / "shared" / "climb_reports.json"
+CACHE = Path.home() / "MarketData" / "climb_cache"
+TZ = ZoneInfo("America/New_York")
+UA = "market-dashboard/1.0 (personal climbing-conditions page)"  # NWS asks for a User-Agent
+HOURLY = ("precipitation,precipitation_probability,temperature_2m,relative_humidity_2m,dew_point_2m,"
+          "wind_speed_10m,wind_gusts_10m,cloud_cover,shortwave_radiation")
+WET_IN = 0.005  # an hour with at least this much rain counts as wet (no drying)
+
+_build_lock = threading.Lock()
+_reports_lock = threading.Lock()
+
+
+# ---------------------------------------------------------------- config and cache
+def load_config() -> tuple[list[dict], dict]:
+    cfg = json.loads(CRAGS_PATH.read_text())
+    return cfg["crags"], {k: v["value"] for k, v in cfg["settings"].items()}
+
+
+def _get(url: str, headers: dict | None = None) -> dict:
+    last = None
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/geo+json, application/json",
+                                                       **(headers or {})})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.loads(r.read())
+        except Exception as e:  # noqa: BLE001  (network errors are reported per crag, never fatal)
+            last = e
+            time.sleep(1 + attempt)
+    raise RuntimeError(f"{url.split('?')[0]}: {last}")
+
+
+def _cached(key: str, minutes: float, fetch):
+    """Reuse a reply younger than `minutes`; on a failed fetch fall back to any older copy (marked stale)."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    path = CACHE / f"{key}.json"
+    old = json.loads(path.read_text()) if path.exists() else None
+    if old and time.time() - old["at"] < minutes * 60:
+        return old["data"], old["at"], False
+    try:
+        data = fetch()
+    except Exception:
+        if old:
+            return old["data"], old["at"], True
+        raise
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"at": time.time(), "data": data}))
+    tmp.replace(path)
+    return data, time.time(), False
+
+
+def open_meteo(crags: list[dict], minutes: float):
+    coords = "|".join(f"{c['lat']:.4f},{c['lon']:.4f}" for c in crags)
+    key = "openmeteo_" + hashlib.sha1(coords.encode()).hexdigest()[:12]  # new cache when the crag list changes
+    q = urllib.parse.urlencode({
+        "latitude": ",".join(str(c["lat"]) for c in crags), "longitude": ",".join(str(c["lon"]) for c in crags),
+        "hourly": HOURLY, "daily": "precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min",
+        "past_days": 7, "forecast_days": 8, "timezone": "America/New_York", "temperature_unit": "fahrenheit",
+        "wind_speed_unit": "mph", "precipitation_unit": "inch"})
+    data, at, stale = _cached(key, minutes, lambda: _get(f"https://api.open-meteo.com/v1/forecast?{q}"))
+    return (data if isinstance(data, list) else [data]), at, stale
+
+
+def nws(crag: dict, minutes: float) -> dict:
+    out: dict = {"forecast": [], "alerts": [], "error": None}
+    pt = f"{crag['lat']:.4f},{crag['lon']:.4f}"
+    try:
+        points, _, _ = _cached(f"nws_points_{crag['id']}_{pt}", 30 * 24 * 60, lambda: _get(f"https://api.weather.gov/points/{pt}"))
+        fc_url = points["properties"]["forecast"]
+        out["office"] = points["properties"].get("cwa")
+        fc, at, stale = _cached(f"nws_fc_{crag['id']}", minutes, lambda: _get(fc_url))
+        out["forecast"] = [{"name": p["name"], "short": p["shortForecast"], "detail": p["detailedForecast"],
+                            "temp": p.get("temperature"), "wind": p.get("windSpeed"),
+                            "pop": (p.get("probabilityOfPrecipitation") or {}).get("value")}
+                           for p in fc["properties"]["periods"][:6]]
+        out["fetched_at"], out["stale"] = at, stale
+    except Exception as e:  # noqa: BLE001
+        out["error"] = f"NWS forecast: {e}"
+    try:
+        al, _, _ = _cached(f"nws_alerts_{crag['id']}", minutes, lambda: _get(f"https://api.weather.gov/alerts/active?point={pt}"))
+        out["alerts"] = [{"event": f["properties"]["event"], "headline": f["properties"].get("headline"),
+                          "severity": f["properties"].get("severity"), "ends": f["properties"].get("ends") or f["properties"].get("expires")}
+                         for f in al.get("features", [])]
+    except Exception as e:  # noqa: BLE001
+        out["error"] = (out["error"] + "; " if out["error"] else "") + f"NWS alerts: {e}"
+    return out
+
+
+# ---------------------------------------------------------------- dryness model
+def _n(x, default=0.0):
+    return default if x is None else x
+
+
+def drying_hour(h: dict, crag: dict, S: dict, day_high: float | None) -> tuple[float, float]:
+    """(drying earned this hour, sun share on the face). 1.0 = one good-drying hour."""
+    hr = int(h["time"][11:13])  # Open-Meteo hour labels cover the hour that ENDS at the label
+    start = (hr - 1) % 24
+    share = min(_n(h["shortwave_radiation"]) / 600.0, 1.0)
+    win = S["sun_hours_by_aspect"].get(crag.get("aspect", "UNKNOWN"))
+    if win is None:  # unknown aspect: all daylight, at a reduced weight
+        sun = share * S["unknown_aspect_sun"]
+    else:
+        sun = share if win and win[0] <= start < win[1] else 0.0
+    d = S["base_drying"] + S["sun_weight"] * sun
+    d += S["wind_weight"] * min(_n(h["wind_speed_10m"]) / S["wind_full_mph"], 1.0)
+    spread = _n(h["temperature_2m"]) - _n(h["dew_point_2m"])
+    d += S["spread_weight"] * min(max(spread, 0.0) / S["spread_full_f"], 1.0)
+    if _n(h["relative_humidity_2m"]) >= S["humid_rh"]:
+        d *= S["humid_factor"]
+    if day_high is not None and day_high < S["cold_high_f"]:
+        d *= S["cold_factor"]
+    return d, sun
+
+
+def score_crag(crag: dict, om: dict, S: dict, now: datetime) -> dict:
+    hv = om["hourly"]
+    hours = [{k: hv[k][i] for k in hv} for i in range(len(hv["time"]))]
+    dv = om["daily"]
+    highs = dict(zip(dv["time"], dv["temperature_2m_max"]))
+    seep = S["seepage_multiplier"].get(crag.get("seepage", "MEDIUM"), 1.0)
+
+    # Rain events: wet hours, allowing dry gaps of up to 3 h inside one event.
+    events, cur = [], None
+    for i, h in enumerate(hours):
+        if _n(h["precipitation"]) >= WET_IN:
+            if cur and i - cur["end"] <= 4:
+                cur["end"], cur["total"] = i, cur["total"] + h["precipitation"]
+            else:
+                cur = {"start": i, "end": i, "total": h["precipitation"]}
+                events.append(cur)
+    for e in events:
+        e["big"] = e["total"] >= S["rain_min_in"]
+    ev_at = {e["start"]: e for e in events}
+
+    # Running tally, hour by hour: owed (drying hours still needed), earned since the last big event, sun on face.
+    owed, earned, sun_h, last_big = 0.0, 0.0, 0.0, None
+    state = []
+    for i, h in enumerate(hours):
+        p = _n(h["precipitation"])
+        if i in ev_at and ev_at[i]["big"]:
+            owed += S["dry_hours_base"] * seep
+        if p >= WET_IN:
+            owed += S["dry_hours_per_inch"] * p * seep
+            ev = next(e for e in events if e["start"] <= i <= e["end"])
+            if ev["big"]:
+                earned, sun_h, last_big = 0.0, 0.0, ev
+        else:
+            d, sun = drying_hour(h, crag, S, highs.get(h["time"][:10]))
+            pay = min(d, owed)
+            owed -= pay
+            if last_big is not None:
+                earned += d
+                sun_h += sun
+        state.append((owed, earned, sun_h, last_big))
+
+    idx = {h["time"]: i for i, h in enumerate(hours)}
+    c0, c1 = S["climb_hours"]
+    today = now.date()
+    days = []
+    for k in range(7):
+        d = today + timedelta(days=k)
+        ds = d.isoformat()
+        mid = f"{ds}T{(c0 + c1) // 2:02d}:00"
+        if mid not in idx:
+            continue
+        i_mid = idx[mid]
+        owed_m, earned_m, sun_m, ev = state[i_mid]
+        window = [hours[idx[f"{ds}T{hr:02d}:00"]] for hr in range(c0 + 1, c1 + 1) if f"{ds}T{hr:02d}:00" in idx]
+        win_rain = sum(_n(h["precipitation"]) for h in window)
+        win_pop = max((_n(h["precipitation_probability"]) for h in window), default=0)
+        wet_hour = max((_n(h["precipitation"]) for h in window), default=0)
+        before = lambda n: round(sum(_n(hours[j]["precipitation"]) for j in range(max(0, i_mid - n + 1), i_mid + 1)), 2)  # noqa: E731
+        no = None
+        if wet_hour >= S["rain_no_in"] or win_pop >= S["rain_no_chance"]:
+            no = f"rain forecast {c0 % 12 or 12}am–{c1 % 12 or 12}pm ({win_rain:.2f}″, up to {win_pop:.0f}% chance)"
+        if owed_m <= 1e-9:
+            prob = 1.0
+        else:
+            prob = earned_m / (earned_m + owed_m)
+        if no:
+            prob = 0.0
+        since_h = (i_mid - ev["end"]) if ev else None
+        winds = [_n(h["wind_speed_10m"]) for h in hours[(ev["end"] + 1 if ev else max(0, i_mid - 72)):i_mid + 1]] or [0]
+        avg_wind = sum(winds) / len(winds)
+        gust = max((_n(h["wind_gusts_10m"]) for h in window), default=None)
+        high = highs.get(ds)
+        rank = prob - (0.1 if gust is not None and gust >= S["gust_penalty_mph"] else 0) \
+                    - (0.1 if high is not None and high < S["cold_rank_f"] else 0)
+        if no:
+            reason = no
+        else:
+            windword = "light wind" if avg_wind < 6 else "moderate wind" if avg_wind < 12 else "breezy"
+            if ev:
+                reason = (f"{since_h / 24:.1f} days since {ev['total']:.2f}″ rain, {sun_m:.0f} h of sun on the face, {windword}")
+            else:
+                reason = f"no rain ≥{S['rain_min_in']}″ in the data (7 days back), {windword}"
+            if owed_m > 0.5:
+                reason += f"; still ~{owed_m:.0f} drying h short"
+            if high is not None and high < S["cold_high_f"]:
+                reason += f"; cold (high {high:.0f}°F) slows drying"
+        past = d == today and now.hour >= c1
+        days.append({
+            "date": ds, "high_f": high, "low_f": dict(zip(dv["time"], dv["temperature_2m_min"])).get(ds),
+            "wind_mph": max((_n(h["wind_speed_10m"]) for h in window), default=None), "gust_mph": gust,
+            "rain_chance": win_pop, "rain_window_in": round(win_rain, 2),
+            "rain_24h": before(24), "rain_48h": before(48), "rain_72h": before(72),
+            "last_rain_in": round(ev["total"], 2) if ev else None, "last_rain_end": hours[ev["end"]]["time"] if ev else None,
+            "hours_since_rain": since_h, "drying_earned_h": round(earned_m, 1), "drying_owed_h": round(owed_m, 1),
+            "sun_hours": round(sun_m, 1), "prob": round(prob, 2), "no": no, "rank": round(rank, 2), "reason": reason,
+            "color": "green" if prob >= S["green_at"] else "yellow" if prob >= S["yellow_at"] else "red",
+            "past": past})
+
+    picks = sorted([d for d in days if not d["past"] and not d["no"] and d["prob"] >= S["yellow_at"]],
+                   key=lambda d: (-d["rank"], d["date"]))
+    past_rain = [{"date": t, "in": round(_n(r), 2)} for t, r in zip(dv["time"], dv["precipitation_sum"]) if t <= today.isoformat()][-8:]  # 7 past days + today (today includes forecast hours)
+    return {"days": days, "best": picks[0] if picks else None, "backup": picks[1] if len(picks) > 1 else None,
+            "past_rain": past_rain, "seep_mult": seep}
+
+
+# ---------------------------------------------------------------- field reports
+def load_reports() -> list[dict]:
+    return json.loads(REPORTS_PATH.read_text())["reports"] if REPORTS_PATH.exists() else []
+
+
+def add_report(body: dict) -> dict:
+    crags, _ = load_config()
+    ids = {c["id"]: c for c in crags}
+    crag = str(body.get("crag") or "")
+    if crag not in ids:
+        raise ValueError("pick a crag")
+    status = str(body.get("status") or "").lower()
+    if status not in ("wet", "dry", "partly"):
+        raise ValueError("status must be wet, dry or partly")
+    try:
+        d = date.fromisoformat(str(body.get("date")))
+    except ValueError:
+        raise ValueError("date must be YYYY-MM-DD") from None
+    if d > datetime.now(TZ).date():
+        raise ValueError("a field report can't be in the future")
+    note = str(body.get("note") or "").strip()[:200]
+    with _reports_lock:
+        reports = load_reports()
+        reports.append({"date": d.isoformat(), "crag": crag, "status": status, "note": note,
+                        "logged_at": datetime.now(TZ).isoformat(timespec="seconds")})
+        tmp = REPORTS_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({"reports": reports}, indent=2) + "\n")
+        tmp.replace(REPORTS_PATH)
+    return {"reports": reports}
+
+
+# ---------------------------------------------------------------- the page's data
+def build() -> dict:
+    with _build_lock:
+        crags, S = load_config()
+        now = datetime.now(TZ)
+        om, om_at, om_stale = open_meteo(crags, S["cache_minutes"])
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            nws_all = list(pool.map(lambda c: nws(c, S["cache_minutes"]), crags))
+    reports = sorted(load_reports(), key=lambda r: (r["date"], r["logged_at"]), reverse=True)
+    out = []
+    for c, o, n in zip(crags, om, nws_all):
+        row = {k: c.get(k) for k in ("id", "name", "where", "lat", "lon", "aspect", "seepage", "verified", "suggested", "mp", "note")}
+        try:
+            row.update(score_crag(c, o, S, now))
+        except Exception as e:  # noqa: BLE001
+            row["error"] = f"model: {e}"
+        row["nws"] = n
+        row["reports"] = [r for r in reports if r["crag"] == c["id"]][:5]
+        out.append(row)
+    cands = [(c, c["best"]) for c in out if c.get("best")]
+    top = max(cands, key=lambda cb: (cb[1]["rank"], -date.fromisoformat(cb[1]["date"]).toordinal()), default=None)
+    return {"crags": out, "best_bet": {"crag": top[0]["name"], "crag_id": top[0]["id"], **top[1]} if top else None,
+            "reports": reports[:50], "settings": S, "open_meteo_at": datetime.fromtimestamp(om_at, TZ).isoformat(timespec="seconds"),
+            "open_meteo_stale": om_stale, "now": now.isoformat(timespec="seconds")}
+
+
+if __name__ == "__main__":  # quick test: python dashboard/climb.py
+    import sys
+    sys.path.insert(0, str(Path.home() / "MarketData" / "app"))
+    import options_collector  # noqa: F401  (loads truststore so python.org Python trusts the sites)
+    r = build()
+    print("Best bet:", r["best_bet"] and f"{r['best_bet']['crag']} on {r['best_bet']['date']} ({r['best_bet']['prob']:.0%}) - {r['best_bet']['reason']}")
+    for c in r["crags"]:
+        if c.get("error"):
+            print(f"{c['name']:<18} ERROR {c['error']}")
+            continue
+        row = " ".join(f"{d['date'][5:]}:{d['prob']:.0%}{'!' if d['no'] else ''}" for d in c["days"])
+        b = c["best"]
+        print(f"{c['name']:<18} {row} | best {b['date'] if b else '-'} | alerts {len(c['nws']['alerts'])} | nws_err {c['nws']['error']}")

@@ -34,6 +34,7 @@ import ledger  # noqa: E402  (only its read-only scoring and checking parts are 
 import paper_record  # noqa: E402  (only its read-only summary and checking parts are used here)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import long_history  # noqa: E402  (Yahoo history before 2016 for the Spreads tab)
+import climb  # noqa: E402  (Climb tab: Open-Meteo + NWS on demand, cached; field reports)
 
 ET = ZoneInfo("America/New_York")
 HERE = Path(__file__).resolve().parent
@@ -1292,8 +1293,10 @@ ROUTES = {"/api/today": api_today, "/api/research": api_research, "/api/savings"
           "/api/events": api_events, "/api/market_history": api_market_history,
           "/api/gamma": api_gamma, "/api/gamma_bars": api_gamma_bars, "/api/politics": api_politics,
           "/api/scorecard": api_scorecard, "/api/news": api_news, "/api/shipping": api_shipping,
-          "/api/snow": api_snow, "/api/snow_day": api_snow_day, "/api/snow_search": api_snow_search}
-POST_ROUTES = {"/api/pairs": api_save_pair, "/api/watchlists": api_save_watchlists, "/api/snow_spots": api_save_snow_spots}
+          "/api/snow": api_snow, "/api/snow_day": api_snow_day, "/api/snow_search": api_snow_search,
+          "/api/climb": lambda q: climb.build()}
+POST_ROUTES = {"/api/pairs": api_save_pair, "/api/watchlists": api_save_watchlists, "/api/snow_spots": api_save_snow_spots,
+               "/api/climb_report": climb.add_report}
 
 
 class Handler(BaseHTTPRequestHandler):
