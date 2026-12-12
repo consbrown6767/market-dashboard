@@ -1,6 +1,6 @@
 # Market Dashboard: the complete reference
 
-*Last updated 2026-12-07 by Claude. One place for everything about this project: what it is, the data,
+*Last updated 2026-12-12 by Claude. One place for everything about this project: what it is, the data,
 the prediction models, the research, the political game machine, how it all runs, and the rules agreed
 along the way. What changed and when is in the change log (section 17). The plan from here is in
 `docs/ROADMAP.md`.*
@@ -1081,6 +1081,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-12-12:** the Mac slept on a flat battery from Mon Dec 7 7:28pm to Sat Dec 12 2:55pm (4 trading days, Dec 8–11). Recovered: news, gauges, positioning, S&P/VIX, snow stations and resort reports by the jobs themselves; snow forecasts issued Dec 8–11 rebuilt from Open-Meteo's past-runs archive (best model only, run `snow-gapfill`). Alpaca-based jobs fill their own gaps once Alpaca is reachable (it was in maintenance until 8pm Dec 12). Lost for good: intraday option and stock snapshots, OCC open interest for those days, the European-model and snow-forecast.com snow forecasts, and the S&P move model's live predictions (logged as missed).
 - **2026-12-07:** Climb tab seep check (owner's OK): 30 days of weather history; snow piles up as a snowpack and its melt counts like rain; a seep index (rain + melt soaked into the hillside, half-life 7 days) flags seeps running (dry chance capped at 40%) or frozen into ice (NO); snow on the ground = NO. Seep half-life and thresholds are Claude's guesses, to be tuned with field reports.
 - **2026-12-07:** Climb tab added: dry-rock forecast for 15 crags (Open-Meteo + NWS on demand), settings in `shared/climb_crags.json`, field reports in `shared/climb_reports.json`. The dryness model is Claude's heuristic (rules from the owner's brief), untested against field reports so far.
 - **2026-12-05:** instructions for Claude reorganized in the ICM style (owner's OK): `CLAUDE.md` now imports a short `AGENTS.md` map; rules moved to `_shared/`; one `CONTEXT.md` per area in `areas/`; new studies start from `_templates/study/` (plan, run, write-up, each with a check and a status line); `_tools/study_index.py` generates `docs/INDEX.md` and checks the Research list. No code, job or data changed.
