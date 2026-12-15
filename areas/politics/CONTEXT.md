@@ -12,6 +12,9 @@ it places no bets.
 - Page: `dashboard/static/politics.js`, `politics.css`; `game_engine.js` served at `/politics-engine.js`.
 - The original of the political machine is in `Vibe Coding/box of scraps/` (copied 2026-11-06); this repo's copy is the live one.
 
+**Past prices** (`backfill_history.py`, the 2:25 am run): Kalshi candles and Polymarket's `data-api.polymarket.com/v2/prices-history`
+(since 2026-12-15; the old `clob` address was retired). Rerun by hand from `~/MarketData/app`: `politics_job.py --daily`.
+
 ## Inputs
 Candidate ratings `politics/ratings.json`, set by fixed rules from sourced evidence in `politics/ratings_evidence.md`
 (still mostly Claude's drafts). Change evidence, then re-apply the rule; never nudge a number

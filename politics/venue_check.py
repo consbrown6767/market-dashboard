@@ -41,6 +41,8 @@ def slope(xs: list, ys: list) -> float:
 
 def summarize(rows: list) -> dict:
     wide = [r for r in rows if abs(r[1] - r[0]) >= MIN_GAP]
+    if not wide:  # a venue's past prices are missing: nothing to compare, and the page hides the panel
+        return {}
     gaps = [k - p for p, k, _, _ in wide]
     poly_moves = [later - p for p, _, later, _ in wide]
     kalshi_moves = [later - k for _, k, _, later in wide]
@@ -64,6 +66,8 @@ def check(path: Path = DAILY) -> dict:
 
 if __name__ == "__main__":
     result = check()
+    if not result:
+        raise SystemExit("No days with prices from both venues.")
     print(f"{result['gap_days']:,} candidate-days with a gap of at least {MIN_GAP:.0%} (average {result['average_gap']:.1%})")
     print(f"After {HORIZON_DAYS} days: Polymarket closes {result['polymarket_follows']:.0%} of the gap, "
           f"Kalshi closes {result['kalshi_follows']:.0%}, and {result['gap_left_after']:.0%} is left")

@@ -26,6 +26,8 @@ The rules and their numbers are listed at the top of `scoring.py`.
 Live days (`mode = live`) and the 2026-10-27 to 11-06 replay are kept apart; only live days count. No free
 short-interest data, so that point is never earned (scores run 0 to 2).
 
+**Missing days:** a day with no open interest collected can't be filled in later. Dec 8-11, 2026 are missing (Mac off).
+
 ## Check your work
 `test_scoring.py` passes; the `strategy` run is ok; the Gamma tab shows today's levels.
 

@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 import clean_markets as cm
 from collect_kalshi import API, EVENTS, fetch_event
@@ -31,6 +32,8 @@ DAILY_DAYS = 400
 MIN_PRICE = 0.01  # daily history skips long shots
 POLYMARKET_EVENTS = {"winner": "presidential-election-winner-2028", "nominee_d": "democratic-presidential-nominee-2028",
                      "nominee_r": "republican-presidential-nominee-2028"}
+# Replaced clob.polymarket.com/prices-history, which Polymarket retired around 2026-12-13.
+POLYMARKET_HISTORY = "https://data-api.polymarket.com/v2/prices-history"
 SYSTEM_CERTS = "/etc/ssl/cert.pem"
 PAUSE = 0.3  # Kalshi rate-limits faster requests
 RETRY_WAITS = (5, 15, 30)
@@ -100,10 +103,30 @@ def daily_points(candles: list) -> dict:
     return points
 
 
+def polymarket_points(rows: list) -> dict:
+    """One price per UTC day, the day's first: the API sends one at 00:00 and one at 12:00, plus the latest."""
+    points = {}
+    for row in sorted(rows, key=lambda r: r["timestamp"]):
+        points.setdefault(to_iso(row["timestamp"])[:10], round(row["price"], 4))
+    return points
+
+
 def polymarket_daily(market: dict) -> dict:
     token = json.loads(market["clobTokenIds"])[0]
-    data = get_json(f"https://clob.polymarket.com/prices-history?market={token}&interval=max&fidelity=1440")
-    return {to_iso(point["t"])[:10]: round(point["p"], 4) for point in data.get("history") or []}
+    rows, cursor = [], None
+    while True:
+        data = get_json(f"{POLYMARKET_HISTORY}?token_id={token}&interval=max" + (f"&cursor={quote(cursor)}" if cursor else ""))
+        rows += data["data"]
+        page = data.get("pagination") or {}
+        cursor = page.get("next_cursor")
+        if not page.get("has_more") or not cursor:
+            return polymarket_points(rows)
+
+
+def empty_venues(daily: dict) -> list:
+    """Venues without a single past price in any market. That means a broken source, not a quiet day."""
+    return [venue for venue in ("kalshi", "polymarket")
+            if not any(venues.get(venue) for people in daily.values() for venues in people.values())]
 
 
 def backfill() -> dict:
@@ -136,6 +159,10 @@ def backfill() -> dict:
             except Exception as error:
                 failed.append(f"{person}: {error!r}"[:100])
             time.sleep(PAUSE)
+
+    missing = empty_venues(daily)
+    if missing:  # keep the last good files; the job reports this step as failed
+        raise RuntimeError(f"no past prices from {' or '.join(missing)}; files left as they were. {failed[:2]}")
 
     OUT.mkdir(parents=True, exist_ok=True)
     hourly.sort(key=lambda r: r["fetched_at"])

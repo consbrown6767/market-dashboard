@@ -22,6 +22,10 @@ class VenueTests(unittest.TestCase):
         self.assertAlmostEqual(result["kalshi_follows"], 0)
         self.assertAlmostEqual(result["gap_left_after"], 0)
 
+    def test_no_usable_days_gives_nothing_instead_of_crashing(self):
+        self.assertEqual(summarize([]), {})
+        self.assertEqual(summarize([(0.2, 0.2, 0.3, 0.3)]), {})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1083,6 +1083,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-12-15:** Politics rebuild fixed. It failed every hour from Dec 13, 2:25 am to Dec 15, 1:25 pm, because Polymarket retired the address we read past prices from. Past prices now come from `data-api.polymarket.com/v2/prices-history`; if a venue returns no past prices at all, the last good files are kept and the step is reported as failed instead of crashing the rebuild. Gamma has no levels for Dec 8-11 (Mac off, so no open interest was collected): those days can't be filled in.
 - **2026-12-15:** Climb tab: first field report (Mormon Hollow dry on Dec 9, about 2 days after 1.09 in of measured rain). With that rain the model's setting of 30 drying hours per inch gives only 68% for that day; 22 or less fits. Setting not changed yet.
 - **2026-12-15:** Climb tab: past 7 days of rain shown measured next to modeled (a few hours ahead), plus the next 7 days from both models; new background job `climb`. Installed by itself, not through `install.sh` (market hours, and another session had unfinished politics edits); `install.sh` includes it from now on.
 - **2026-12-15:** Climb tab: past rain now comes from real gauges, not the weather model (owner's rule). The model had put 2.40 in on Crow Hill for the Dec 7 storm; gauges measured 0.60. Correction to the Dec 12 entry: the Gamma tracker could not refill Dec 8–11 (it needs each day's open interest, which is lost), and news was only partly recovered (no headlines for Dec 8, few for Dec 9–11).
