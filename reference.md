@@ -40,7 +40,7 @@ forecasting, with the hunt for a market-beating model continuing as one bet at a
 | Alerts and daily update | Phone push via ntfy: problems every 30 min, a morning update at 10:00 |
 | News and shipping | Headlines from about 80 sources every 15 min, grouped into stories, searchable; ships through 28 chokepoints daily |
 | Snow tab (added 2026-11-26) | 36 ski resorts: forecasts back to Oct 1 and stored as made from now on, measured snow from the nearest mountain station and volunteer observers, the resort's own report, base depth, day highs and night lows. Calendar per resort, + button to add any resort on OnTheSnow |
-| Climb tab (added 2026-12-07) | 15 crags (the owner's 8 plus 7 prominent Northeast crags Claude suggested): for each, which day this week the rock is most likely dry, best and backup day with a one-line reason, NWS alerts and forecast, and a log of the owner's field reports (wet / dry / partly) for tuning later. Fetched on demand (cached 1 h); nothing stored in the database |
+| Climb tab (added 2026-12-07) | 14 crags (the owner's plus New England ones Claude suggested; the Gunks were removed 2026-12-15 because the owner won't travel to NY): for each, which day this week the rock is most likely dry, best and backup day with a one-line reason, NWS alerts and forecast, and a log of the owner's field reports (wet / dry / partly) for tuning later. Fetched on demand (cached 1 h); nothing stored in the database |
 
 ---
 
@@ -1083,6 +1083,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-12-15:** Climb tab: first field report (Mormon Hollow dry on Dec 9, about 2 days after 1.09 in of measured rain). With that rain the model's setting of 30 drying hours per inch gives only 68% for that day; 22 or less fits. Setting not changed yet.
 - **2026-12-15:** Climb tab: past 7 days of rain shown measured next to modeled (a few hours ahead), plus the next 7 days from both models; new background job `climb`. Installed by itself, not through `install.sh` (market hours, and another session had unfinished politics edits); `install.sh` includes it from now on.
 - **2026-12-15:** Climb tab: past rain now comes from real gauges, not the weather model (owner's rule). The model had put 2.40 in on Crow Hill for the Dec 7 storm; gauges measured 0.60. Correction to the Dec 12 entry: the Gamma tracker could not refill Dec 8–11 (it needs each day's open interest, which is lost), and news was only partly recovered (no headlines for Dec 8, few for Dec 9–11).
 - **2026-12-12:** the Mac slept on a flat battery from Mon Dec 7 7:28pm to Sat Dec 12 2:55pm (4 trading days, Dec 8–11). Recovered: news, gauges, positioning, S&P/VIX, snow stations and resort reports by the jobs themselves; snow forecasts issued Dec 8–11 rebuilt from Open-Meteo's past-runs archive (best model only, run `snow-gapfill`). Alpaca-based jobs fill their own gaps once Alpaca is reachable (it was in maintenance until 8pm Dec 12). Lost for good: intraday option and stock snapshots, OCC open interest for those days, the European-model and snow-forecast.com snow forecasts, and the S&P move model's live predictions (logged as missed).

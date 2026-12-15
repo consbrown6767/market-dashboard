@@ -55,8 +55,6 @@
      "mp": "https://www.mountainproject.com/area/119718990", "note": "Coordinates from MP 'Red Rock Main Area' (North Shore). Aspect and seepage unknown: defaults."},
     {"id": "rumney", "name": "Rumney", "where": "Rumney, NH", "lat": 43.8021, "lon": -71.8367, "aspect": "UNKNOWN", "seepage": "MEDIUM", "verified": false,
      "mp": "https://www.mountainproject.com/area/105867829", "note": "Many cliffs; aspect not on the area page. Seepage default MEDIUM."},
-    {"id": "gunks-trapps", "name": "Gunks (Trapps)", "where": "New Paltz, NY", "lat": 41.72879, "lon": -74.18801, "aspect": "UNKNOWN", "seepage": "MEDIUM", "verified": false, "suggested": true,
-     "mp": "https://www.mountainproject.com/area/105798818", "note": "Added by Claude as a prominent Northeast crag. Aspect not on the area page."},
     {"id": "cathedral", "name": "Cathedral Ledge", "where": "North Conway, NH", "lat": 44.064, "lon": -71.1663, "aspect": "UNKNOWN", "seepage": "MEDIUM", "verified": false, "suggested": true,
      "mp": "https://www.mountainproject.com/area/105908823", "note": "Added by Claude. MP: spring often brings seeping rock. Aspect not on the area page."},
     {"id": "whitehorse", "name": "Whitehorse Ledge", "where": "North Conway, NH", "lat": 44.0545, "lon": -71.1668, "aspect": "UNKNOWN", "seepage": "MEDIUM", "verified": false, "suggested": true,
