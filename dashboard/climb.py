@@ -1,19 +1,25 @@
 """Climb tab: which day this week each crag is most likely to be DRY.
 
+THE ODDS SHOWN come from the rock model in climb_rock.py (v2, 2026-12-15; read its top comment). rock_odds() feeds it
+and apply_odds() puts its answer on each day. The tally described further down is the OLD model: it still runs only so
+the two can be compared against field reports (prob_old). The `climb` job saves both every 3 hours (climb_odds).
+
 Data, fetched on demand when the tab is opened and cached on disk (cache_minutes, default 60):
+  - Open-Meteo ensemble API: all 82 versions of the American and European forecasts, 8 days, for the odds.
   - Open-Meteo forecast API, history_days (30) past days + 8 ahead, hourly, one request for all crags. Past rain is the
     weather model's estimate ("modeled"), not a rain gauge.
   - NWS api.weather.gov: /points -> text forecast, and active alerts for the point.
-Nothing goes in the database. Field reports (wet / dry / partly) are saved to shared/climb_reports.json.
+This page writes nothing to the database (the `climb` job does). Field reports (wet / dry / partly) are saved to shared/climb_reports.json.
 
 PAST RAIN IS MEASURED, not modeled (owner's rule, 2026-12-15: a weather model had put 2.4" on Crow Hill on Dec 7
 when the gauges around it read 0.4-0.64"). See measured_rain():
   - amount: median of the nearest daily gauges (CoCoRaHS and NWS co-op observers, read about 7 am, via ACIS);
   - timing, and everything since this morning's reading: the nearest airport's hourly gauge (ASOS, via IEM).
   An hour neither covers falls back to the model and is counted in gauges.model_hours, which the page shows.
-  Past temperature, sun, wind and humidity, and all future weather, still come from Open-Meteo.
+  Past temperature, humidity and wind also come from the nearest airport at a similar height (rock_odds); past sun and
+  all future weather come from Open-Meteo.
 
-The dryness model is a transparent running tally, hour by hour, settings in shared/climb_crags.json:
+The OLD dryness model (v1) is a transparent running tally, hour by hour, settings in shared/climb_crags.json:
   - Rain adds "drying hours owed": (dry_hours_base, for events of rain_min_in or more) + dry_hours_per_inch x
     inches, times the crag's seepage multiplier (HIGH = 2x MEDIUM). Owed hours carry over between storms.
   - Every dry hour pays some back: a small base, plus sun when it is on the face (by aspect), wind, and dry air
@@ -41,6 +47,10 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import numpy as np
+
+import climb_rock
+
 PROJECT = Path(__file__).resolve().parent.parent
 CRAGS_PATH = PROJECT / "shared" / "climb_crags.json"
 REPORTS_PATH = PROJECT / "shared" / "climb_reports.json"
@@ -49,7 +59,8 @@ CACHE = Path.home() / "MarketData" / "climb_cache"
 TZ = ZoneInfo("America/New_York")
 UA = "market-dashboard/1.0 (personal climbing-conditions page)"  # NWS asks for a User-Agent
 HOURLY = ("precipitation,precipitation_probability,temperature_2m,relative_humidity_2m,dew_point_2m,"
-          "wind_speed_10m,wind_gusts_10m,cloud_cover,shortwave_radiation")
+          "wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,shortwave_radiation,direct_normal_irradiance,diffuse_radiation")
+ENSEMBLES = ("gfs_seamless", "ecmwf_ifs025")  # American (31 versions) and European (51): each counts half
 WET_IN = 0.005  # an hour with at least this much rain counts as wet (no drying)
 
 _build_lock = threading.Lock()
@@ -97,7 +108,7 @@ def _cached(key: str, minutes: float, fetch):
 
 
 def open_meteo(crags: list[dict], minutes: float, S: dict):
-    coords = f"{S['history_days']}|" + "|".join(f"{c['lat']:.4f},{c['lon']:.4f}" for c in crags)
+    coords = f"{HOURLY}|{S['history_days']}|" + "|".join(f"{c['lat']:.4f},{c['lon']:.4f}" for c in crags)
     key = "openmeteo_" + hashlib.sha1(coords.encode()).hexdigest()[:12]  # new cache when the crag list changes
     q = urllib.parse.urlencode({
         "latitude": ",".join(str(c["lat"]) for c in crags), "longitude": ",".join(str(c["lon"]) for c in crags),
@@ -145,44 +156,47 @@ def daily_gauges(crag: dict, S: dict, now: datetime) -> list[dict]:
     return sorted(out, key=lambda g: g["miles"])
 
 
-def airport_hours(crags: list[dict], S: dict, now: datetime) -> dict[str, tuple[list, dict]]:
-    """Per crag: its airports nearest first [(id, name, miles)], and {airport: {hour label: inches}}."""
+def airport_hours(crags: list[dict], S: dict, now: datetime) -> dict[str, tuple[list, dict, dict]]:
+    """Per crag: its airports nearest first [(id, name, miles, elevation m)], {airport: {hour label: inches}}, and
+    {airport: {hour label: (temp F, dew point F, wind knots, wind direction)}}, None where missing."""
     near: dict[str, list] = {}
     for c in crags:
         url = _points(c)["properties"]["observationStations"]
         st, _, _ = _cached(f"nws_stations_{c['id']}", 30 * 24 * 60, lambda: _get(url))
         rows = [(f["properties"]["stationIdentifier"].removeprefix("K"), f["properties"]["name"],
-                 round(_miles(c["lat"], c["lon"], f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]), 1))
+                 round(_miles(c["lat"], c["lon"], f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]), 1),
+                 (f["properties"].get("elevation") or {}).get("value"))
                 for f in st["features"][:8]]
         near[c["id"]] = sorted([r for r in rows if r[2] <= S["airport_miles"]], key=lambda r: r[2])
     ids = sorted({r[0] for v in near.values() for r in v})
     a, b = now.date() - timedelta(days=S["history_days"] + 1), now.date() + timedelta(days=1)
     q = urllib.parse.urlencode([("station", i) for i in ids] + [
-        ("data", "p01i"), ("year1", a.year), ("month1", a.month), ("day1", a.day), ("year2", b.year), ("month2", b.month),
+        ("data", "p01i"), ("data", "tmpf"), ("data", "dwpf"), ("data", "sknt"), ("data", "drct"), ("year1", a.year), ("month1", a.month), ("day1", a.day), ("year2", b.year), ("month2", b.month),
         ("day2", b.day), ("tz", "America/New_York"), ("format", "onlycomma"), ("latlon", "no"), ("missing", "M"),
         ("trace", "0.0001"), ("report_type", "3")])
-    key = "airports_" + hashlib.sha1("|".join(ids).encode()).hexdigest()[:12]
+    key = "airportwx_" + hashlib.sha1("|".join(ids).encode()).hexdigest()[:12]
     text, _, _ = _cached(key, S["cache_minutes"], lambda: _get(
         f"https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?{q}", text=True))
     hours: dict[str, dict] = {}
+    wx: dict[str, dict] = {}
     for line in text.splitlines()[1:]:
-        st, ts, v = line.split(",")
-        if v == "M":
-            continue
+        st, ts, v, *rest = line.split(",")
         t = datetime.strptime(ts, "%Y-%m-%d %H:%M")  # routine report near :53 = rain since the last one
         label = (t + timedelta(minutes=59)).replace(minute=0).strftime("%Y-%m-%dT%H:00")
-        hours.setdefault(st, {})[label] = 0.0 if float(v) < 0.001 else float(v)
-    return {c["id"]: (near[c["id"]], hours) for c in crags}
+        wx.setdefault(st, {})[label] = tuple(None if x == "M" else float(x) for x in rest)
+        if v != "M":
+            hours.setdefault(st, {})[label] = 0.0 if float(v) < 0.001 else float(v)
+    return {c["id"]: (near[c["id"]], hours, wx) for c in crags}
 
 
-def measured_rain(crag: dict, om: dict, S: dict, now: datetime, airports: tuple[list, dict]) -> dict:
+def measured_rain(crag: dict, om: dict, S: dict, now: datetime, airports: tuple[list, dict, dict]) -> dict:
     """Replace past hours of om's precipitation with gauge readings, in place. Returns what was used."""
     hv = om["hourly"]
     times, model = hv["time"], [_n(x) for x in hv["precipitation"]]
     idx = {t: i for i, t in enumerate(times)}
     last = now.strftime("%Y-%m-%dT%H:00")
     past = [i for i, t in enumerate(times) if t <= last]
-    near, reports = airports
+    near, reports = airports[:2]
     rain, src = list(model), ["forecast"] * len(times)
     for i in past:
         hit = next((reports[a[0]][times[i]] for a in near if times[i] in reports.get(a[0], {})), None)
@@ -216,6 +230,111 @@ def measured_rain(crag: dict, om: dict, S: dict, now: datetime, airports: tuple[
                         for g in gauges if any(d in g["days"] for d in recent)][:S["gauge_count"]],
             "airport": next(({"id": a[0], "name": a[1], "miles": a[2]} for a in near if reports.get(a[0])), None),
             "model_hours": src.count("model"), "past_hours": len(past)}
+
+
+def ensembles(crags: list[dict], S: dict):
+    """Every version of the American and European forecasts: ({model: [per-crag hourly]}, fetched at, problems)."""
+    coords = hashlib.sha1("|".join(f"{c['lat']:.4f},{c['lon']:.4f}" for c in crags).encode()).hexdigest()[:12]
+    out, ats, bad = {}, [], []
+    for m in ENSEMBLES:
+        q = urllib.parse.urlencode({
+            "latitude": ",".join(str(c["lat"]) for c in crags), "longitude": ",".join(str(c["lon"]) for c in crags),
+            "hourly": "precipitation,temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,cloud_cover,"
+                      "shortwave_radiation,direct_normal_irradiance,diffuse_radiation",
+            "models": m, "forecast_days": 8, "timezone": "America/New_York", "wind_speed_unit": "ms"})
+        try:
+            data, at, stale = _cached(f"ens_{m}_{coords}", S["cache_minutes"],
+                                      lambda: _get(f"https://ensemble-api.open-meteo.com/v1/ensemble?{q}"))
+            if time.time() - at > 24 * 3600:
+                raise RuntimeError("last good copy is over a day old")
+            out[m] = data if isinstance(data, list) else [data]
+            ats.append(at)
+            if stale:
+                bad.append(f"{m}: using an older copy")
+        except Exception as e:  # noqa: BLE001
+            bad.append(f"{m}: {e}")
+    return out, min(ats, default=None), bad
+
+
+def rock_odds(crag: dict, i: int, om: dict, ens: dict, S: dict, now: datetime, airports: tuple, days: list[str] | None = None) -> dict:
+    """Dry odds from the rock model (climb_rock.py) for crag number i. om's past rain is already the gauges'.
+    Past temperature, dew point and wind come from the nearest airport at a similar height; sun is always modeled."""
+    hv, times = om["hourly"], om["hourly"]["time"]
+    last = now.strftime("%Y-%m-%dT%H:00")
+    n_past = sum(t <= last for t in times)
+    arr = lambda k, d=0.0: np.array([d if x is None else float(x) for x in hv[k]])  # noqa: E731
+    past = {"rain": arr("precipitation") * 25.4, "t": (arr("temperature_2m", 40.0) - 32) / 1.8, "td": (arr("dew_point_2m", 30.0) - 32) / 1.8,
+            "wind": arr("wind_speed_10m") / 2.237, "dir": arr("wind_direction_10m"), "dni": arr("direct_normal_irradiance"),
+            "dhi": arr("diffuse_radiation"), "ghi": arr("shortwave_radiation"), "cloud": arr("cloud_cover") / 100}
+    near, _, wx = airports
+    ground = om.get("elevation") or 0
+    port = next((a for a in near if wx.get(a[0]) and a[3] is not None and abs(a[3] - ground) <= S["airport_height_m"]), None)
+    used = 0
+    for j, t in enumerate(times[:n_past]):
+        got = wx[port[0]].get(t) if port else None
+        if not got or got[0] is None or got[1] is None or got[2] is None:
+            continue
+        used += 1
+        past["t"][j], past["td"][j], past["wind"][j] = (got[0] - 32) / 1.8, (got[1] - 32) / 1.8, got[2] * 0.5144
+        past["dir"][j] = np.nan if got[3] is None or got[2] == 0 else got[3]
+    members = []
+    names = {"rain": "precipitation", "t": "temperature_2m", "td": "dew_point_2m", "wind": "wind_speed_10m", "dir": "wind_direction_10m",
+             "dni": "direct_normal_irradiance", "dhi": "diffuse_radiation", "ghi": "shortwave_radiation", "cloud": "cloud_cover"}
+    for m, per_crag in ens.items():
+        eh = per_crag[i]["hourly"]
+        at = {t: k for k, t in enumerate(eh["time"])}
+        pos = [at.get(t) for t in times]
+        for tag in [k.removeprefix("precipitation") for k in eh if k.startswith("precipitation")]:
+            one = {}
+            for f, name in names.items():
+                col, main = eh[name + tag], past[f]
+                one[f] = np.array([main[j] if j < n_past or k is None or col[k] is None
+                                   else col[k] / 100 if f == "cloud" else col[k] for j, k in enumerate(pos)], float)
+            members.append((m, one))
+    days = days or [(now.date() + timedelta(days=k)).isoformat() for k in range(7)]
+    return {"days": climb_rock.run(crag, S, times, past, n_past, members, days), "versions": len(members),
+            "airport": {"name": port[1], "miles": port[2]} if port else None, "measured_hours": used, "past_hours": n_past}
+
+
+BLOCKERS = {"rain": "rain during climbing hours", "snow": "snow on the ground", "ice": "ice on the rock", "damp": "rock still damp",
+            "seeps": "seeps running"}
+
+
+def apply_odds(row: dict, odds: dict, S: dict) -> None:
+    """Put the rock model's odds on score_crag's days (its own number stays as prob_old) and re-pick the best days."""
+    for d in row["days"]:
+        d["prob_old"], new = d["prob"], odds["days"].get(d["date"])
+        if new is None:
+            raise RuntimeError(f"no rock-model odds for {d['date']}")
+        p, why = new["prob"], new["why"]
+        risks = sorted(((v, k) for k, v in why.items() if v >= 0.05), reverse=True)
+        d.update(prob=round(p, 2), why=why, water_mm=new["water_mm"], rock_f=new["rock_f"], seeps_share=new["seeps"])
+        d["no"] = risks[0][1] if p < S["yellow_at"] and risks and risks[0][1] in ("rain", "snow", "ice") else None
+        d["color"] = "green" if p >= S["green_at"] else "yellow" if p >= S["yellow_at"] else "red"
+        d["rank"] = round(p - (0.1 if (d["gust_mph"] or 0) >= S["gust_penalty_mph"] else 0)
+                          - (0.1 if d["high_f"] is not None and d["high_f"] < S["cold_rank_f"] else 0), 2)
+        since = f"{d['hours_since_rain'] / 24:.1f} days after {d['last_rain_in']:.2f}″ of rain; " if (d["hours_since_rain"] or 0) > 0 else ""
+        d["reason"] = since + ("risks: " + ", ".join(f"{BLOCKERS[k]} {v:.0%}" for v, k in risks[:3]) if risks else "no real risk in any forecast version")
+    picks = sorted([d for d in row["days"] if not d["past"] and d["prob"] >= S["yellow_at"]], key=lambda d: (-d["rank"], d["date"]))
+    row["best"], row["backup"] = (picks + [None, None])[:2]
+    row["odds"] = {k: v for k, v in odds.items() if k != "days"}
+
+
+def saved_odds(reports: list[dict]) -> None:
+    """Add to each field report what both models said that morning: the last odds saved before 9 am (None if none)."""
+    try:
+        db = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=10)
+        try:
+            for r in reports:
+                r["odds"] = None
+                hit = db.execute("SELECT prob, prob_old FROM climb_odds WHERE crag_id=? AND date=? AND issued_at < ? "
+                                 "ORDER BY issued_at DESC LIMIT 1", (r["crag"], r["date"], r["date"] + "T09:00")).fetchone()
+                if hit:
+                    r["odds"] = {"new": hit[0], "old": hit[1]}
+        finally:
+            db.close()
+    except sqlite3.OperationalError:
+        pass  # the job hasn't saved any yet
 
 
 RAIN_MODELS = {"american": "gfs_seamless", "european": "ecmwf_ifs025"}
@@ -520,19 +639,22 @@ def build() -> dict:
         gauges = {}
         for c, o in zip(crags, om):
             try:
-                gauges[c["id"]] = {**measured_rain(c, o, S, now, airports.get(c["id"], ([], {}))), "error": air_err}
+                gauges[c["id"]] = {**measured_rain(c, o, S, now, airports.get(c["id"], ([], {}, {}))), "error": air_err}
             except Exception as e:  # noqa: BLE001
                 gauges[c["id"]] = {"error": f"rain gauges: {e}", "days": [], "nearest": [], "airport": None}
         try:
             rain, rain_err = rain_by_day(crags, om, S, now), None
         except Exception as e:  # noqa: BLE001
             rain, rain_err = {}, f"model rain comparison: {e}"
+        ens, ens_at, ens_bad = ensembles(crags, S)
     reports = sorted(load_reports(), key=lambda r: (r["date"], r["logged_at"]), reverse=True)
+    saved_odds(reports)
     out = []
-    for c, o, n in zip(crags, om, nws_all):
+    for i, (c, o, n) in enumerate(zip(crags, om, nws_all)):
         row = {k: c.get(k) for k in ("id", "name", "where", "lat", "lon", "aspect", "seepage", "verified", "suggested", "mp", "note")}
         try:
             row.update(score_crag(c, o, S, now))
+            apply_odds(row, rock_odds(c, i, o, ens, S, now, airports.get(c["id"], ([], {}, {}))), S)
         except Exception as e:  # noqa: BLE001
             row["error"] = f"model: {e}"
         row["nws"] = n
@@ -544,7 +666,8 @@ def build() -> dict:
     top = max(cands, key=lambda cb: (cb[1]["rank"], -date.fromisoformat(cb[1]["date"]).toordinal()), default=None)
     return {"crags": out, "best_bet": {"crag": top[0]["name"], "crag_id": top[0]["id"], **top[1]} if top else None,
             "reports": reports[:50], "settings": S, "open_meteo_at": datetime.fromtimestamp(om_at, TZ).isoformat(timespec="seconds"),
-            "open_meteo_stale": om_stale, "now": now.isoformat(timespec="seconds")}
+            "open_meteo_stale": om_stale, "ensemble_at": ens_at and datetime.fromtimestamp(ens_at, TZ).isoformat(timespec="seconds"),
+            "ensemble_problems": ens_bad, "now": now.isoformat(timespec="seconds")}
 
 
 if __name__ == "__main__":  # quick test: python dashboard/climb.py

@@ -17,14 +17,14 @@
 
   const tags = (c) => {
     let h = `<span class="cl-tag" title="Which way the rock faces">${esc(c.aspect === "UNKNOWN" ? "aspect ?" : `faces ${c.aspect}`)}</span>`;
-    h += `<span class="cl-tag ${c.seepage === "HIGH" ? "bad" : ""}" title="Seepage: HIGH needs about 2x the drying time of MEDIUM">seep ${esc(c.seepage)}</span>`;
+    h += `<span class="cl-tag ${c.seepage === "HIGH" ? "bad" : ""}" title="${c.seepage === "HIGH" ? "Known to seep all year: rain and melt over past weeks count" : "Not known to seep: seeps count only while snow on the ground is melting"}">${c.seepage === "HIGH" ? "seeps all year" : "seeps: snowmelt only"}</span>`;
     if (!c.verified) h += `<span class="cl-tag warn" title="${esc(c.note || "")}">unverified</span>`;
     if (c.suggested) h += `<span class="cl-tag" title="Added by Claude as a prominent crag; remove it in shared/climb_crags.json if unwanted">suggested</span>`;
     return h;
   };
   const sq = (d) => {
     const tip = `${dfull(d.date)}: ${pct(d.prob)} dry. ${d.reason}`;
-    return `<span class="cl-sq ${d.color}${d.past ? " past" : ""}" title="${esc(tip)}">${!d.no ? pct(d.prob) + (d.seep === "running" ? "~" : "") : /^(snow|seeps likely frozen)/.test(d.no) ? "❄" : "✕"}</span>`;
+    return `<span class="cl-sq ${d.color}${d.past ? " past" : ""}" title="${esc(tip)}">${pct(d.prob)}${d.no ? (d.no === "rain" ? "✕" : "❄") : d.seeps_share >= 0.5 ? "~" : ""}</span>`;
   };
   const repTag = (r) => (r ? `<span class="cl-tag ${r.status}">${esc(r.status)}</span> <span class="dim">${esc(dfull(r.date))}</span>` : `<span class="dim">–</span>`);
 
@@ -59,7 +59,7 @@
     $("#cl-detail-title").textContent = c.name;
     $("#cl-detail-badges").innerHTML = tags(c);
     if (c.error) { $("#cl-detail").innerHTML = `<div class="neg">${esc(c.error)}</div>`; return; }
-    let h = `<div class="note">${esc(c.where)} · ${c.lat}, ${c.lon} · <a href="${esc(c.mp)}" target="_blank" rel="noopener">Mountain Project</a> · ${esc(c.note || "")}</div>`;
+    let h = d.ensemble_problems.map((x) => `<div class="cl-alert">Forecast versions: ${esc(x)}</div>`).join("") + `<div class="note">${esc(c.where)} · ${c.lat}, ${c.lon} · <a href="${esc(c.mp)}" target="_blank" rel="noopener">Mountain Project</a> · ${esc(c.note || "")}</div>`;
 
     h += c.nws.alerts.map((a) => `<div class="cl-alert" title="${esc(a.headline || "")}">NWS: ${esc(a.event)}${a.ends ? ` until ${esc(etTime(a.ends))}` : ""}</div>`).join("");
 
@@ -99,25 +99,29 @@
     const best = c.best && c.best.date, backup = c.backup && c.backup.date;
     const row = (label, fn, tip) => `<tr><td class="lbl" title="${esc(tip || "")}">${label}</td>${c.days.map((x) => `<td class="${x.date === best ? "best" : ""}">${fn(x)}</td>`).join("")}</tr>`;
     h += `<div class="cl-h">Next 7 days · inputs to the dry chance</div><table class="cl-days"><thead><tr><th></th>${c.days.map((x) => `<th>${dname(x.date)} ${parse(x.date).getUTCDate()}${x.date === best ? " ★" : x.date === backup ? " ☆" : ""}</th>`).join("")}</tr></thead><tbody>`
-      + row("Dry chance", (x) => sq(x), "Hours dried since the last real rain ÷ (hours dried + hours still owed). ✕ = rain forecast 9am–4pm")
+      + row("Dry chance", (x) => sq(x), "Share of runs (82 forecast versions × drying settings) in which the rock is dry at midday and no real rain falls 9am–4pm")
       + row("High / low °F", (x) => `${f0(x.high_f)} / ${f0(x.low_f)}`)
       + row("Wind / gust mph", (x) => `${f0(x.wind_mph)} / ${f0(x.gust_mph)}`, "Highest during 9am–4pm")
       + row("Rain chance 9–4", (x) => f0(x.rain_chance, "%"), "Highest hourly chance during climbing hours")
       + row("Rain 9–4", (x) => inch(x.rain_window_in))
       + row("Rain prev 24/48/72h", (x) => `${x.rain_24h.toFixed(2)} / ${x.rain_48h.toFixed(2)} / ${x.rain_72h.toFixed(2)}`, "Inches in the 24/48/72 hours before midday (past = measured by gauges, future = forecast)")
-      + row("Last real rain", (x) => (x.last_rain_in != null ? `${inch(x.last_rain_in)}, ${f0(x.hours_since_rain)}h ago` : "none in 7d"), `An event of at least ${d.settings.rain_min_in}″`)
-      + row("Drying done / owed h", (x) => `${x.drying_earned_h} / ${x.drying_owed_h}`, "Good-drying hours earned since that rain / still needed (seepage multiplier included)")
-      + row("Sun on face h", (x) => x.sun_hours, "Full-sun-equivalent hours on the face since the last real rain")
-      + row("Seeps", (x) => `<span class="${x.seep === "quiet" ? "dim" : "neg"}">${x.seep}</span> ${x.seep_index_in.toFixed(1)}″`, `Seep index: inches of rain + snowmelt still soaked into the hillside (drains by half every ${d.settings.seep_half_life_days} days). Running at ${d.settings.seep_running_in[c.seepage]}″ or more for a ${c.seepage} crag; frozen = running plus a hard freeze`)
+      + row("Last real rain", (x) => (x.last_rain_in != null ? `${inch(x.last_rain_in)}, ${x.hours_since_rain > 0 ? `${f0(x.hours_since_rain)}h ago` : "not over yet"}` : "none in 7d"), `An event of at least ${d.settings.rain_min_in}″`)
+      + row("Still damp", (x) => pct(x.why.damp), "Chance the rock is still damp at midday, with no rain then")
+      + row("Rain 9–4 risk", (x) => pct(x.why.rain), "Share of forecast versions with real rain during climbing hours")
+      + row("Ice / snow", (x) => `${pct(x.why.ice)} / ${pct(x.why.snow)}`, "Chance of ice on the rock / snow on the ground")
+      + row("Seeps running", (x) => pct(x.seeps_share), "Chance seeps are running. Such runs count as 40% dry: the face can be dry while the seep lines stay wet")
+      + row("Water on rock mm", (x) => x.water_mm.toFixed(2), "Typical (middle) run at midday. Under 0.05 counts as dry")
+      + row("Rock temp °F", (x) => f0(x.rock_f), "Typical run at midday: sun warms it, wind and evaporation cool it")
+      + row("Old model", (x) => `<span class="dim">${pct(x.prob_old)}</span>`, "What the previous drying-hours model says. Kept only to compare against your field reports")
       + row("Snowpack / melt 24h", (x) => `${x.snowpack_in.toFixed(2)} / ${x.melt_24h_in.toFixed(2)}″`, "Water held in the modeled snowpack, and melt in the past 24 h (inches of water)")
-      + `</tbody></table><div class="note" style="margin-top:4px">Seepage multiplier ×${c.seep_mult}. ~ = seeps likely running (dry chance capped at ${pct(d.settings.seep_cap)}), ❄ = snow on the ground or seeps frozen, ✕ = rain 9am–4pm. Hover a square for its reason. ★ best · ☆ backup.</div>`;
+      + `</tbody></table><div class="note" style="margin-top:4px">${c.odds.versions} forecast versions. Past temperature, humidity and wind: ${c.odds.airport ? `${esc(c.odds.airport.name)} (${c.odds.airport.miles} mi)` : "weather model (no airport at a similar height)"}; sun is modeled. ~ = seeps likely running, ❄ = mostly snow or ice, ✕ = mostly rain 9am–4pm. Hover a square for its reason. ★ best · ☆ backup.</div>`;
 
     h += `<div class="cl-h">NWS forecast${c.nws.office ? ` (office ${esc(c.nws.office)})` : ""}</div><div class="cl-nws">`
       + (c.nws.error ? `<div class="neg">${esc(c.nws.error)}</div>` : "")
       + c.nws.forecast.map((p) => `<div title="${esc(p.detail)}"><b>${esc(p.name)}:</b> ${esc(p.detail)}</div>`).join("") + `</div>`;
 
     h += `<div class="cl-h">Your field reports here</div>`
-      + (c.reports.length ? c.reports.map((r) => `<div class="cl-rep">${repTag(r)} ${esc(r.note || "")}</div>`).join("") : `<div class="dim">None yet.</div>`);
+      + (c.reports.length ? c.reports.map((r) => `<div class="cl-rep">${repTag(r)} ${esc(r.note || "")} <span class="dim">${r.odds ? `· that morning: new model ${pct(r.odds.new)}, old ${pct(r.odds.old)}` : "· no saved odds for that day"}</span></div>`).join("") : `<div class="dim">None yet.</div>`);
     $("#cl-detail").innerHTML = h;
   }
 
