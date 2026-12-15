@@ -71,9 +71,19 @@
     h += `</div>`;
 
     const max = Math.max(0.1, ...c.past_rain.map((r) => r.in));
-    h += `<div class="cl-h">Rain, last 7 days + today (modeled by Open-Meteo, not gauge-measured; today includes the rest of today's forecast)</div><div class="cl-bars">`
+    h += `<div class="cl-h">Rain measured by nearby gauges, last 7 days + today so far</div><div class="cl-bars">`
       + c.past_rain.map((r) => `<div class="cl-bar" title="${esc(dfull(r.date))}: ${inch(r.in)}">${r.in >= 0.01 ? inch(r.in) : ""}<i style="height:${(r.in / max) * 52}px"></i></div>`).join("")
       + `</div><div class="cl-bar-x">${c.past_rain.map((r) => `<span>${r.date === today() ? "Today" : `${dname(r.date)} ${parse(r.date).getUTCDate()}`}</span>`).join("")}</div>`;
+
+    const g = c.gauges;
+    if (g.error) h += `<div class="cl-alert">${esc(g.error)}. Past rain may be the weather model's estimate.</div>`;
+    else if (g.model_hours) h += `<div class="note neg">${g.model_hours} of the past ${g.past_hours} hours had no gauge reading; the weather model fills those.</div>`;
+    if (g.nearest.length) {
+      h += `<table class="cl-days"><thead><tr><th>Gauge, 24 h to ~7am</th>${g.days.map((x) => `<th>${dname(x.date)} ${parse(x.date).getUTCDate()}</th>`).join("")}</tr></thead><tbody>`
+        + g.nearest.map((n) => `<tr><td class="lbl">${esc(n.name)} · ${n.miles} mi</td>${g.days.map((x) => `<td>${inch(n.days[x.date])}</td>`).join("")}</tr>`).join("")
+        + `<tr><td class="lbl"><b>Used (median)</b></td>${g.days.map((x) => `<td><b>${inch(x.in)}</b></td>`).join("")}</tr></tbody></table>`;
+    }
+    if (g.airport) h += `<div class="note">Timing, and rain since this morning's readings: ${esc(g.airport.name)} (${g.airport.miles} mi).</div>`;
 
     const best = c.best && c.best.date, backup = c.backup && c.backup.date;
     const row = (label, fn, tip) => `<tr><td class="lbl" title="${esc(tip || "")}">${label}</td>${c.days.map((x) => `<td class="${x.date === best ? "best" : ""}">${fn(x)}</td>`).join("")}</tr>`;
@@ -83,7 +93,7 @@
       + row("Wind / gust mph", (x) => `${f0(x.wind_mph)} / ${f0(x.gust_mph)}`, "Highest during 9am–4pm")
       + row("Rain chance 9–4", (x) => f0(x.rain_chance, "%"), "Highest hourly chance during climbing hours")
       + row("Rain 9–4", (x) => inch(x.rain_window_in))
-      + row("Rain prev 24/48/72h", (x) => `${x.rain_24h.toFixed(2)} / ${x.rain_48h.toFixed(2)} / ${x.rain_72h.toFixed(2)}`, "Inches in the 24/48/72 hours before midday (past = modeled, future = forecast)")
+      + row("Rain prev 24/48/72h", (x) => `${x.rain_24h.toFixed(2)} / ${x.rain_48h.toFixed(2)} / ${x.rain_72h.toFixed(2)}`, "Inches in the 24/48/72 hours before midday (past = measured by gauges, future = forecast)")
       + row("Last real rain", (x) => (x.last_rain_in != null ? `${inch(x.last_rain_in)}, ${f0(x.hours_since_rain)}h ago` : "none in 7d"), `An event of at least ${d.settings.rain_min_in}″`)
       + row("Drying done / owed h", (x) => `${x.drying_earned_h} / ${x.drying_owed_h}`, "Good-drying hours earned since that rain / still needed (seepage multiplier included)")
       + row("Sun on face h", (x) => x.sun_hours, "Full-sun-equivalent hours on the face since the last real rain")

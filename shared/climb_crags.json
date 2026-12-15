@@ -33,6 +33,9 @@
     "seep_cap":             {"value": 0.4,  "why": "While seeps run, the dry chance is capped here (red): the face can be dry while the seep lines stay wet."},
     "ice_low_f":            {"value": 28,   "why": "Running seeps freeze into ice when the past 24 h got this cold or colder..."},
     "ice_high_f":           {"value": 38,   "why": "...and the climbing window stays at or below this. Ice = automatic NO."},
+    "gauge_count":          {"value": 5,    "why": "Past rain is the median of this many nearest daily gauges that reported (median, so one bad gauge can't skew it)."},
+    "gauge_miles":          {"value": 15,   "why": "How far away a daily rain gauge can be and still count."},
+    "airport_miles":        {"value": 35,   "why": "How far away an airport's hourly gauge can be; used for the timing of rain, and for amounts since this morning's readings."},
     "cache_minutes":        {"value": 60,   "why": "How long Open-Meteo and NWS replies are reused before asking again."}
   },
   "crags": [

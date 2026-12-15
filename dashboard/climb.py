@@ -6,6 +6,13 @@ Data, fetched on demand when the tab is opened and cached on disk (cache_minutes
   - NWS api.weather.gov: /points -> text forecast, and active alerts for the point.
 Nothing goes in the database. Field reports (wet / dry / partly) are saved to shared/climb_reports.json.
 
+PAST RAIN IS MEASURED, not modeled (owner's rule, 2026-12-15: a weather model had put 2.4" on Crow Hill on Dec 7
+when the gauges around it read 0.4-0.64"). See measured_rain():
+  - amount: median of the nearest daily gauges (CoCoRaHS and NWS co-op observers, read about 7 am, via ACIS);
+  - timing, and everything since this morning's reading: the nearest airport's hourly gauge (ASOS, via IEM).
+  An hour neither covers falls back to the model and is counted in gauges.model_hours, which the page shows.
+  Past temperature, sun, wind and humidity, and all future weather, still come from Open-Meteo.
+
 The dryness model is a transparent running tally, hour by hour, settings in shared/climb_crags.json:
   - Rain adds "drying hours owed": (dry_hours_base, for events of rain_min_in or more) + dry_hours_per_inch x
     inches, times the crag's seepage multiplier (HIGH = 2x MEDIUM). Owed hours carry over between storms.
@@ -22,6 +29,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import statistics
 import threading
 import time
 import urllib.parse
@@ -51,14 +60,15 @@ def load_config() -> tuple[list[dict], dict]:
     return cfg["crags"], {k: v["value"] for k, v in cfg["settings"].items()}
 
 
-def _get(url: str, headers: dict | None = None) -> dict:
+def _get(url: str, headers: dict | None = None, text: bool = False):
     last = None
     for attempt in range(2):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/geo+json, application/json",
                                                        **(headers or {})})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                return json.loads(r.read())
+            with urllib.request.urlopen(req, timeout=40 if text else 20) as r:
+                body = r.read()
+                return body.decode() if text else json.loads(body)
         except Exception as e:  # noqa: BLE001  (network errors are reported per crag, never fatal)
             last = e
             time.sleep(1 + attempt)
@@ -96,11 +106,121 @@ def open_meteo(crags: list[dict], minutes: float, S: dict):
     return (data if isinstance(data, list) else [data]), at, stale
 
 
+def _miles(a: float, b: float, c: float, d: float) -> float:
+    r = math.pi / 180
+    h = math.sin((c - a) * r / 2) ** 2 + math.cos(a * r) * math.cos(c * r) * math.sin((d - b) * r / 2) ** 2
+    return 7918 * math.asin(math.sqrt(h))
+
+
+def _points(crag: dict) -> dict:
+    pt = f"{crag['lat']:.4f},{crag['lon']:.4f}"
+    return _cached(f"nws_points_{crag['id']}_{pt}", 30 * 24 * 60, lambda: _get(f"https://api.weather.gov/points/{pt}"))[0]
+
+
+def daily_gauges(crag: dict, S: dict, now: datetime) -> list[dict]:
+    """Nearest daily rain gauges read in the morning: [{name, miles, days: {date: inches}}], nearest first.
+    A reading dated D covers about 7 am on D-1 to 7 am on D. Missing and multi-day readings are dropped."""
+    la, lo, m = crag["lat"], crag["lon"], S["gauge_miles"]
+    dy, dx = m / 69, m / (69 * math.cos(math.radians(la)))
+    params = {"bbox": f"{lo - dx:.4f},{la - dy:.4f},{lo + dx:.4f},{la + dy:.4f}", "meta": ["name", "ll"],
+              "sdate": (now.date() - timedelta(days=S["history_days"])).isoformat(), "edate": now.date().isoformat(),
+              "elems": [{"name": "pcpn", "add": "t"}]}
+    url = "https://data.rcc-acis.org/MultiStnData?" + urllib.parse.urlencode({"params": json.dumps(params)})
+    data, _, _ = _cached(f"gauges_{crag['id']}", S["cache_minutes"], lambda: {"sdate": params["sdate"], **_get(url)})
+    d0, out = date.fromisoformat(data["sdate"]), []
+    for s in data["data"]:
+        dist, days = _miles(la, lo, s["meta"]["ll"][1], s["meta"]["ll"][0]), {}
+        for k, cell in enumerate(s["data"]):
+            v, hour = cell[0]
+            if hour not in (5, 6, 7, 8, 9, 10):
+                continue  # midnight readers (airports) cover a different 24 hours
+            try:
+                days[(d0 + timedelta(days=k)).isoformat()] = 0.0 if v == "T" else float(v)
+            except ValueError:
+                pass  # M missing, S / 12.3A several days lumped together
+        if days and dist <= m:
+            out.append({"name": s["meta"]["name"].title(), "miles": round(dist, 1), "days": days})
+    return sorted(out, key=lambda g: g["miles"])
+
+
+def airport_hours(crags: list[dict], S: dict, now: datetime) -> dict[str, tuple[list, dict]]:
+    """Per crag: its airports nearest first [(id, name, miles)], and {airport: {hour label: inches}}."""
+    near: dict[str, list] = {}
+    for c in crags:
+        url = _points(c)["properties"]["observationStations"]
+        st, _, _ = _cached(f"nws_stations_{c['id']}", 30 * 24 * 60, lambda: _get(url))
+        rows = [(f["properties"]["stationIdentifier"].removeprefix("K"), f["properties"]["name"],
+                 round(_miles(c["lat"], c["lon"], f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]), 1))
+                for f in st["features"][:8]]
+        near[c["id"]] = sorted([r for r in rows if r[2] <= S["airport_miles"]], key=lambda r: r[2])
+    ids = sorted({r[0] for v in near.values() for r in v})
+    a, b = now.date() - timedelta(days=S["history_days"] + 1), now.date() + timedelta(days=1)
+    q = urllib.parse.urlencode([("station", i) for i in ids] + [
+        ("data", "p01i"), ("year1", a.year), ("month1", a.month), ("day1", a.day), ("year2", b.year), ("month2", b.month),
+        ("day2", b.day), ("tz", "America/New_York"), ("format", "onlycomma"), ("latlon", "no"), ("missing", "M"),
+        ("trace", "0.0001"), ("report_type", "3")])
+    key = "airports_" + hashlib.sha1("|".join(ids).encode()).hexdigest()[:12]
+    text, _, _ = _cached(key, S["cache_minutes"], lambda: _get(
+        f"https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?{q}", text=True))
+    hours: dict[str, dict] = {}
+    for line in text.splitlines()[1:]:
+        st, ts, v = line.split(",")
+        if v == "M":
+            continue
+        t = datetime.strptime(ts, "%Y-%m-%d %H:%M")  # routine report near :53 = rain since the last one
+        label = (t + timedelta(minutes=59)).replace(minute=0).strftime("%Y-%m-%dT%H:00")
+        hours.setdefault(st, {})[label] = 0.0 if float(v) < 0.001 else float(v)
+    return {c["id"]: (near[c["id"]], hours) for c in crags}
+
+
+def measured_rain(crag: dict, om: dict, S: dict, now: datetime, airports: tuple[list, dict]) -> dict:
+    """Replace past hours of om's precipitation with gauge readings, in place. Returns what was used."""
+    hv = om["hourly"]
+    times, model = hv["time"], [_n(x) for x in hv["precipitation"]]
+    idx = {t: i for i, t in enumerate(times)}
+    last = now.strftime("%Y-%m-%dT%H:00")
+    past = [i for i, t in enumerate(times) if t <= last]
+    near, reports = airports
+    rain, src = list(model), ["forecast"] * len(times)
+    for i in past:
+        hit = next((reports[a[0]][times[i]] for a in near if times[i] in reports.get(a[0], {})), None)
+        rain[i], src[i] = (model[i], "model") if hit is None else (hit, "airport")
+    # The newest hour or two may not be reported yet: that's still forecast, not a hole in the record.
+    for i in reversed(past):
+        if src[i] != "model" or past[-1] - i >= 3:
+            break
+        src[i] = "forecast"
+
+    gauges = daily_gauges(crag, S, now)
+    used: dict[str, dict] = {}
+    for d in sorted({d for g in gauges for d in g["days"]}):
+        end = idx.get(f"{d}T07:00")
+        if end is None or end < 23 or times[end] > last:
+            continue
+        reads = [(g, g["days"][d]) for g in gauges if d in g["days"]][:S["gauge_count"]]
+        total, w = statistics.median(v for _, v in reads), range(end - 23, end + 1)
+        shape = [rain[i] for i in w]
+        if sum(shape) <= 0:
+            shape = [model[i] for i in w]
+        if sum(shape) <= 0:  # no timing anywhere: the last 6 hours before the reading
+            shape = [0.0] * 18 + [1.0] * 6
+        for i, x in zip(w, shape):
+            rain[i], src[i] = total * x / sum(shape), "gauge"
+        used[d] = {"in": round(total, 2), "low": min(v for _, v in reads), "high": max(v for _, v in reads), "n": len(reads)}
+    hv["precipitation"], hv["rain_src"] = rain, src
+    recent = sorted(used)[-8:]
+    return {"days": [{"date": d, **used[d]} for d in recent],
+            "nearest": [{"name": g["name"], "miles": g["miles"], "days": {d: g["days"].get(d) for d in recent}}
+                        for g in gauges if any(d in g["days"] for d in recent)][:S["gauge_count"]],
+            "airport": next(({"id": a[0], "name": a[1], "miles": a[2]} for a in near if reports.get(a[0])), None),
+            "model_hours": src.count("model"), "past_hours": len(past)}
+
+
 def nws(crag: dict, minutes: float) -> dict:
     out: dict = {"forecast": [], "alerts": [], "error": None}
     pt = f"{crag['lat']:.4f},{crag['lon']:.4f}"
     try:
-        points, _, _ = _cached(f"nws_points_{crag['id']}_{pt}", 30 * 24 * 60, lambda: _get(f"https://api.weather.gov/points/{pt}"))
+        points = _points(crag)
         fc_url = points["properties"]["forecast"]
         out["office"] = points["properties"].get("cwa")
         fc, at, stale = _cached(f"nws_fc_{crag['id']}", minutes, lambda: _get(fc_url))
@@ -281,7 +401,14 @@ def score_crag(crag: dict, om: dict, S: dict, now: datetime) -> dict:
 
     picks = sorted([d for d in days if not d["past"] and not d["no"] and d["prob"] >= S["yellow_at"]],
                    key=lambda d: (-d["rank"], d["date"]))
-    past_rain = [{"date": t, "in": round(_n(r), 2)} for t, r in zip(dv["time"], dv["precipitation_sum"]) if t <= today.isoformat()][-8:]  # 7 past days + today (today includes forecast hours)
+    # Calendar days (an hour labelled 00:00 belongs to the day before). Today = measured so far, no forecast.
+    by_day: dict[str, float] = {}
+    for h in hours:
+        if h.get("rain_src") != "forecast":
+            dd = (datetime.fromisoformat(h["time"]) - timedelta(hours=1)).date().isoformat()
+            by_day[dd] = by_day.get(dd, 0.0) + _n(h["precipitation"])
+    past_rain = [{"date": x, "in": round(by_day.get(x, 0.0), 2)}
+                 for x in ((today - timedelta(days=n)).isoformat() for n in range(7, -1, -1))]
     return {"days": days, "best": picks[0] if picks else None, "backup": picks[1] if len(picks) > 1 else None,
             "past_rain": past_rain, "seep_mult": seep}
 
@@ -325,6 +452,17 @@ def build() -> dict:
         om, om_at, om_stale = open_meteo(crags, S["cache_minutes"], S)
         with ThreadPoolExecutor(max_workers=6) as pool:
             nws_all = list(pool.map(lambda c: nws(c, S["cache_minutes"]), crags))
+        airports, air_err = {}, None
+        try:
+            airports = airport_hours(crags, S, now)
+        except Exception as e:  # noqa: BLE001
+            air_err = f"airport gauges: {e}"
+        gauges = {}
+        for c, o in zip(crags, om):
+            try:
+                gauges[c["id"]] = {**measured_rain(c, o, S, now, airports.get(c["id"], ([], {}))), "error": air_err}
+            except Exception as e:  # noqa: BLE001
+                gauges[c["id"]] = {"error": f"rain gauges: {e}", "days": [], "nearest": [], "airport": None}
     reports = sorted(load_reports(), key=lambda r: (r["date"], r["logged_at"]), reverse=True)
     out = []
     for c, o, n in zip(crags, om, nws_all):
@@ -334,6 +472,7 @@ def build() -> dict:
         except Exception as e:  # noqa: BLE001
             row["error"] = f"model: {e}"
         row["nws"] = n
+        row["gauges"] = gauges[c["id"]]
         row["reports"] = [r for r in reports if r["crag"] == c["id"]][:5]
         out.append(row)
     cands = [(c, c["best"]) for c in out if c.get("best")]
