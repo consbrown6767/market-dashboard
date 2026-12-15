@@ -127,6 +127,7 @@ Eighteen launchd agents, all named `com.marketdashboard.options.*`, created by `
 | `news` | Every 15 min (:02, :17, :32, :47), every day | Headlines from ~80 sources, grouped into stories (`news_collector.py`) |
 | `shipping` | 09:40 and 19:40 every day | Ships through 28 chokepoints, IMF PortWatch (`shipping_collector.py`) |
 | `snow` | Every 3 hours at :40, every day | Snow tab: forecasts (stored every ~6 h), stations and observers, resort reports (~4 a day) (`snow_collector.py`) |
+| `climb` | Every 3 hours at :13, every day | Climb tab: saves the American and European models' rain for the next 12 hours at each crag (`climb_collector.py`, table `climb_rain_forecast`), to compare with the gauges. Not used by the dryness model |
 | `briefing` | 10:00 every day | Morning phone update |
 | `watchdog` | Every 30 min (:20, :50), every day | Phone alert when something breaks |
 | `backup` | 20:30 every day | Compressed backup into `backups/` |
@@ -1082,6 +1083,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-12-15:** Climb tab: past 7 days of rain shown measured next to modeled (a few hours ahead), plus the next 7 days from both models; new background job `climb`. Installed by itself, not through `install.sh` (market hours, and another session had unfinished politics edits); `install.sh` includes it from now on.
 - **2026-12-15:** Climb tab: past rain now comes from real gauges, not the weather model (owner's rule). The model had put 2.40 in on Crow Hill for the Dec 7 storm; gauges measured 0.60. Correction to the Dec 12 entry: the Gamma tracker could not refill Dec 8–11 (it needs each day's open interest, which is lost), and news was only partly recovered (no headlines for Dec 8, few for Dec 9–11).
 - **2026-12-12:** the Mac slept on a flat battery from Mon Dec 7 7:28pm to Sat Dec 12 2:55pm (4 trading days, Dec 8–11). Recovered: news, gauges, positioning, S&P/VIX, snow stations and resort reports by the jobs themselves; snow forecasts issued Dec 8–11 rebuilt from Open-Meteo's past-runs archive (best model only, run `snow-gapfill`). Alpaca-based jobs fill their own gaps once Alpaca is reachable (it was in maintenance until 8pm Dec 12). Lost for good: intraday option and stock snapshots, OCC open interest for those days, the European-model and snow-forecast.com snow forecasts, and the S&P move model's live predictions (logged as missed).
 - **2026-12-07:** Climb tab seep check (owner's OK): 30 days of weather history; snow piles up as a snowpack and its melt counts like rain; a seep index (rain + melt soaked into the hillside, half-life 7 days) flags seeps running (dry chance capped at 40%) or frozen into ice (NO); snow on the ground = NO. Seep half-life and thresholds are Claude's guesses, to be tuned with field reports.

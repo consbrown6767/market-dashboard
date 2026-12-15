@@ -24,7 +24,7 @@ It reloads every job, and a job due during the reload is skipped (2026-11-13: th
 runs were missed, and the watchdog sent a MISSED RUN alert). Run it with **zsh** (`zsh collectors/install.sh`).
 
 Busy minutes (Eastern, Mac time): :02/:17/:32/:47 news; :05 events; :20/:50 watchdog; :25 politics;
-:40 snow (every 3 h), and in market hours the strategy job every 5 minutes (09:25-16:30), snapshots on the hour,
+:40 snow (every 3 h); :13 climb (every 3 h), and in market hours the strategy job every 5 minutes (09:25-16:30), snapshots on the hour,
 spreads at :05. Others: daily 07:30/09:15, positioning 07:45, spxmove 08:05/16:50/18:20/20:50, paper
 09:10/16:40/20:40, gauges 09:12, briefing 10:00, bars 17:15/20:15, direction 18:40, shipping 09:40/19:40,
 backup 20:30. The schedules live in `install.sh` (`schedules`).

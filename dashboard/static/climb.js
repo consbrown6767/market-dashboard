@@ -85,6 +85,17 @@
     }
     if (g.airport) h += `<div class="note">Timing, and rain since this morning's readings: ${esc(g.airport.name)} (${g.airport.miles} mi).</div>`;
 
+    const rn = c.rain;
+    if (rn.error) h += `<div class="note neg">${esc(rn.error)}</div>`;
+    else {
+      const table = (title, days, rows, label) => `<div class="cl-h">${title}</div><table class="cl-days"><thead><tr><th></th>${days.map((x, i) => `<th>${label(x, i)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`
+        + rows.map(([name, k, tip]) => `<tr><td class="lbl" title="${esc(tip)}">${k === "gauge" ? `<b>${name}</b>` : name}</td>${days.map((x) => `<td>${k === "gauge" ? `<b>${inch(x[k])}</b>` : inch(x[k])}</td>`).join("")}<td>${inch(days.reduce((a, x) => a + (x[k] || 0), 0))}</td></tr>`).join("") + `</tbody></table>`;
+      const dl = (x) => `${dname(x.date)} ${parse(x.date).getUTCDate()}`;
+      const models = [["American model", "american", "GFS"], ["European model", "european", "ECMWF"]];
+      h += table("Past 7 days + today so far: measured vs what the models said a few hours ahead (midnight to midnight)", rn.past, [["Gauges (used)", "gauge", "What the dry chance is based on"], ...models], (x, i) => (i === rn.past.length - 1 ? "Today" : dl(x)));
+      h += table("Next 7 days: rain forecast", rn.next, models, (x, i) => (i ? dl(x) : "Rest of today"));
+    }
+
     const best = c.best && c.best.date, backup = c.backup && c.backup.date;
     const row = (label, fn, tip) => `<tr><td class="lbl" title="${esc(tip || "")}">${label}</td>${c.days.map((x) => `<td class="${x.date === best ? "best" : ""}">${fn(x)}</td>`).join("")}</tr>`;
     h += `<div class="cl-h">Next 7 days · inputs to the dry chance</div><table class="cl-days"><thead><tr><th></th>${c.days.map((x) => `<th>${dname(x.date)} ${parse(x.date).getUTCDate()}${x.date === best ? " ★" : x.date === backup ? " ☆" : ""}</th>`).join("")}</tr></thead><tbody>`

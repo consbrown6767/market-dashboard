@@ -30,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sqlite3
 import statistics
 import threading
 import time
@@ -43,6 +44,7 @@ from zoneinfo import ZoneInfo
 PROJECT = Path(__file__).resolve().parent.parent
 CRAGS_PATH = PROJECT / "shared" / "climb_crags.json"
 REPORTS_PATH = PROJECT / "shared" / "climb_reports.json"
+DB_PATH = Path.home() / "MarketData" / "options.db"  # read only, for the climb job's saved forecasts
 CACHE = Path.home() / "MarketData" / "climb_cache"
 TZ = ZoneInfo("America/New_York")
 UA = "market-dashboard/1.0 (personal climbing-conditions page)"  # NWS asks for a User-Agent
@@ -214,6 +216,64 @@ def measured_rain(crag: dict, om: dict, S: dict, now: datetime, airports: tuple[
                         for g in gauges if any(d in g["days"] for d in recent)][:S["gauge_count"]],
             "airport": next(({"id": a[0], "name": a[1], "miles": a[2]} for a in near if reports.get(a[0])), None),
             "model_hours": src.count("model"), "past_hours": len(past)}
+
+
+RAIN_MODELS = {"american": "gfs_seamless", "european": "ecmwf_ifs025"}
+
+
+def rain_by_day(crags: list[dict], om: list[dict], S: dict, now: datetime) -> dict[str, dict]:
+    """Per crag, calendar-day rain: past 7 days + today so far (gauges next to what each model said a few hours
+    ahead), and the next 7 days (rest of today first) from each model. Display only: the dryness model uses the
+    gauges and the main forecast. Past model hours come from the `climb` job's saved forecasts; hours from before
+    it started (2026-12-15) or that it missed come from Open-Meteo's record, which joins the first hours of each run."""
+    coords = "|".join(f"{c['lat']:.4f},{c['lon']:.4f}" for c in crags)
+    key = "rainmodels_" + hashlib.sha1(coords.encode()).hexdigest()[:12]
+    q = urllib.parse.urlencode({
+        "latitude": ",".join(str(c["lat"]) for c in crags), "longitude": ",".join(str(c["lon"]) for c in crags),
+        "hourly": "precipitation", "models": ",".join(RAIN_MODELS.values()), "past_days": 8, "forecast_days": 8,
+        "timezone": "America/New_York", "precipitation_unit": "inch"})
+    data, _, _ = _cached(key, S["cache_minutes"], lambda: _get(f"https://api.open-meteo.com/v1/forecast?{q}"))
+    data = data if isinstance(data, list) else [data]
+    saved: dict[tuple, float] = {}
+    since = (now - timedelta(days=9)).strftime("%Y-%m-%dT%H:00")
+    try:
+        db = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=10)
+        try:
+            for c, m, t, v in db.execute("SELECT crag_id, model, valid_hour, rain_in FROM climb_rain_forecast "
+                                         "WHERE valid_hour >= ? ORDER BY issued_at", (since,)):
+                saved[c, m, t] = v  # later runs overwrite: the latest forecast made before the hour
+        finally:
+            db.close()
+    except sqlite3.OperationalError:
+        pass  # the job hasn't run yet
+    def day_of(t: str) -> str:  # hour labels mark the hour's end
+        return (datetime.fromisoformat(t) - timedelta(hours=1)).date().isoformat()
+    today, out = now.date(), {}
+    past_days = [(today - timedelta(days=n)).isoformat() for n in range(7, -1, -1)]
+    next_days = [(today + timedelta(days=n)).isoformat() for n in range(7)]
+    for c, o, d in zip(crags, om, data):
+        hv = o["hourly"]
+        src = dict(zip(hv["time"], hv.get("rain_src", [])))
+        past = {x: {"date": x, "gauge": 0.0, **{m: None for m in RAIN_MODELS}} for x in past_days}
+        nxt = {x: {"date": x, **{m: None for m in RAIN_MODELS}} for x in next_days}
+        for t, v in zip(hv["time"], hv["precipitation"]):
+            if src.get(t) != "forecast" and day_of(t) in past:
+                past[day_of(t)]["gauge"] += _n(v)
+        n_saved = n_past = 0
+        for m, mid in RAIN_MODELS.items():
+            for t, v in zip(d["hourly"]["time"], d["hourly"][f"precipitation_{mid}"]):
+                is_past = src.get(t) != "forecast"
+                if is_past and (c["id"], m, t) in saved:
+                    v, n_saved = saved[c["id"], m, t], n_saved + 1
+                box = (past if is_past else nxt).get(day_of(t))
+                if box is None or v is None:
+                    continue
+                n_past += is_past
+                box[m] = (box[m] or 0.0) + v
+        rnd = lambda b: {k: round(v, 2) if isinstance(v, float) else v for k, v in b.items()}  # noqa: E731
+        out[c["id"]] = {"past": [rnd(b) for b in past.values()], "next": [rnd(b) for b in nxt.values()],
+                        "saved_hours": n_saved, "model_hours": n_past}
+    return out
 
 
 def nws(crag: dict, minutes: float) -> dict:
@@ -463,6 +523,10 @@ def build() -> dict:
                 gauges[c["id"]] = {**measured_rain(c, o, S, now, airports.get(c["id"], ([], {}))), "error": air_err}
             except Exception as e:  # noqa: BLE001
                 gauges[c["id"]] = {"error": f"rain gauges: {e}", "days": [], "nearest": [], "airport": None}
+        try:
+            rain, rain_err = rain_by_day(crags, om, S, now), None
+        except Exception as e:  # noqa: BLE001
+            rain, rain_err = {}, f"model rain comparison: {e}"
     reports = sorted(load_reports(), key=lambda r: (r["date"], r["logged_at"]), reverse=True)
     out = []
     for c, o, n in zip(crags, om, nws_all):
@@ -473,6 +537,7 @@ def build() -> dict:
             row["error"] = f"model: {e}"
         row["nws"] = n
         row["gauges"] = gauges[c["id"]]
+        row["rain"] = rain.get(c["id"]) or {"error": rain_err}
         row["reports"] = [r for r in reports if r["crag"] == c["id"]][:5]
         out.append(row)
     cands = [(c, c["best"]) for c in out if c.get("best")]
