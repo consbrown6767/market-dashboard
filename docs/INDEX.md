@@ -28,5 +28,7 @@
 | 2026-11-24 | [`megacap-crash-ladder`](megacap-crash-ladder/) | Megacap crash ladder: calls after a 25% fall | done: failed | yes | yes |
 | 2026-11-24 | [`nvda-otm-calls`](nvda-otm-calls/) | NVIDIA: out-of-the-money calls on every big-drop day | done: finding |  | yes |
 | 2026-11-30 | [`doctor-copper`](doctor-copper/) | Doctor Copper: sell when copper drops before stocks | done: failed | yes | yes |
+| 2026-12-16 | [`credit-decompression`](credit-decompression/) | Credit spread decompression as a selloff warning | done: failed | yes | yes |
+|  | [`credit-compression`](credit-compression/) |  | planned | yes |  |
 
 Kept outside `docs/`: Political game machine (`politics/HANDOFF.md`, live).

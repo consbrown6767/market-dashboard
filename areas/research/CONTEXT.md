@@ -2,7 +2,7 @@
 
 ## What it is
 Every trading or timing idea is tested as a **study**: a plan fixed first, one run, a plain write-up, a verdict.
-25 studies by 2026-11-30; nothing has beaten buy and hold by the rules. The list and the lessons are on the
+26 studies by 2026-12-16; nothing has beaten buy and hold by the rules. The list and the lessons are on the
 Research tab. Per the roadmap, it's **one research bet at a time**, and **no more backtests on data already looked at**.
 
 ## Files
@@ -26,13 +26,14 @@ Shared helpers: `collectors/vol_managed.py` (`load`, `monthly`).
 ## What's been tried (details in each `docs/<id>/README.md`)
 | Studies | Verdict |
 |---|---|
-| vol-managed, risk-budget, pairs, macro-timing, multi-trend, overnight, earnings-premium, exploration (VRP failed its confirmation, `vrp_confirm.py`), fx (G10 and EM), bonds, countries, signal-stack, polymarket-bias, correction-calls, megacap crash ladder, doctor-copper | failed |
+| vol-managed, risk-budget, pairs, macro-timing, multi-trend, overnight, earnings-premium, exploration (VRP failed its confirmation, `vrp_confirm.py`), fx (G10 and EM), bonds, countries, signal-stack, polymarket-bias, correction-calls, megacap crash ladder, doctor-copper, credit-decompression | failed |
 | classic strategies, tournament (24 strategies) | none beats SPY; 10-month trend is safest; leveraged trend (2x above the 200-day average) made the most and is on the paper record |
 | fed-drift | faded after publication; pre-Fed drift is on the paper record |
 | constant-leverage, nvda-otm-calls | findings, not trading rules |
 
 **Already covered, so check before proposing:** credit spreads (BAA − AAA default spread) were among macro-timing's
-inputs (`docs/macro-timing/`), from 1919 in `gw_monthly`; `docs/INDEX.md` lists every study, and
+inputs (`docs/macro-timing/`), from 1919 in `gw_monthly`, and their widening was tested as a selloff warning
+(`docs/credit-decompression/`; tight spreads alone, `docs/credit-compression/`, was planned but never run); `docs/INDEX.md` lists every study, and
 `grep -ril <word> docs/*/PLAN.md` finds which ones used an input.
 
 **Used-up "vaults"** (don't test on them again): 2006-2026 (exploration), the FX, bond and country holdouts.

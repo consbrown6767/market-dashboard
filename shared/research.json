@@ -307,6 +307,18 @@
    "result": "1970 to Sep 2026: $10k became $2.18M vs buy and hold $4.03M, same worst fall (-50%). Lost in 1970-1999 and 2000-2026 too, and in a daily check since 2005. Only 2 of 14 monthly sell signals were out of stocks while they fell.",
    "lesson": "Copper falls hard far more often than stocks crash, and in real slowdowns (2008, 2020) both fell together, so there was no early warning to act on.",
    "doc": "docs/doctor-copper/README.md"
+  },
+  {
+   "id": "credit-decompression",
+   "date": "2026-12-16",
+   "name": "Credit spread decompression as a selloff warning",
+   "area": "Market timing",
+   "versions": 2,
+   "verdict": "failed",
+   "idea": "The owner's theory: when AAA and BBB credit spreads, tight until recently, widen a lot, stocks suffer soon after. Tested on Moody's BAA minus AAA (since 1940) and the Fed's broader GZ spread (since 1984).",
+   "result": "A 10% fall within 12 months followed 43% of AAA-BBB signal months vs 28% of others, and 46% vs 29% for the Fed's spread, but gaps that big come up by luck about 1 time in 7. Selling on it trailed buy and hold: $70.0M vs $108.7M from $10k since 1940, $745k vs $1.15M since 1984.",
+   "lesson": "Widening spreads point the right way, but there were only 8 to 11 separate signals, about half were false alarms, and most selloffs came without one. Without 2007 and 2018, the Fed version had no edge.",
+   "doc": "docs/credit-decompression/README.md"
   }
  ]
 }

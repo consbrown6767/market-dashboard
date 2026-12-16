@@ -1,6 +1,6 @@
 # Market Dashboard: the complete reference
 
-*Last updated 2026-12-15 by Claude. One place for everything about this project: what it is, the data,
+*Last updated 2026-12-16 by Claude. One place for everything about this project: what it is, the data,
 the prediction models, the research, the political game machine, how it all runs, and the rules agreed
 along the way. What changed and when is in the change log (section 17). The plan from here is in
 `docs/ROADMAP.md`.*
@@ -906,6 +906,12 @@ their 12-month high; back in when copper's 3-month change is positive. Monthly W
 $10k became $2.18M vs buy and hold $4.03M, same worst fall (−50%); lost in 1970-1999 and 2000-2026 alike, and in a daily COMEX check
 since 2005. Only 2 of 14 sell signals were out while stocks fell; in 2008 and 2020 copper and stocks crashed together. Not live.
 
+### Also tested: credit spread decompression (2026-12-16, failed; `docs/credit-decompression/`)
+The owner's theory: when AAA and BBB spreads, tight until recently, widen a lot, stocks suffer soon after. Two main tests. Moody's BAA − AAA
+(1940-2025): a 10% fall within 12 months followed 43% of signal months vs 28% of others. The Fed's GZ spread (1984-2025): 46% vs 29%. Both gaps
+turn up by luck about 1 time in 7 (11 and 8 separate signal periods), and the Fed version has no edge without 2007-08 and 2018-20. Selling on
+it: $70.0M vs $108.7M buy and hold since 1940; $745k vs $1.15M since 1984. Nov 2026: Fed signal on, Moody's off. Not live.
+
 ### Live paper record (from 2026-11-13; `docs/paper-record/`)
 Nothing traded. Three rules, version 1, fixed in `docs/paper-record/PLAN.md`: **leveraged trend** (SSO while SPY > its
 200-day average, else T-bills, traded at the next close), **10-month trend** (SPY while above its 10-month-end average,
@@ -1084,6 +1090,7 @@ Use `~/MarketData/.venv/bin/python` as Python.
 
 ## 17. Change log
 
+- **2026-12-16:** credit spread decompression tested and failed (`collectors/credit_decompression.py`, `docs/credit-decompression/`). A plan for spread *compression* was written first and never run (`docs/credit-compression/`).
 - **2026-12-15:** Politics rebuild fixed. It failed every hour from Dec 13, 2:25 am to Dec 15, 1:25 pm, because Polymarket retired the address we read past prices from. Past prices now come from `data-api.polymarket.com/v2/prices-history`; if a venue returns no past prices at all, the last good files are kept and the step is reported as failed instead of crashing the rebuild. Gamma has no levels for Dec 8-11 (Mac off, so no open interest was collected): those days can't be filled in.
 - **2026-12-15:** Climb tab: new rock model (`dashboard/climb_rock.py`). It tracks water on the rock and rock temperature hour by hour from sun (true sun angle by date and wall direction), wind (and its direction), warmth and humidity; rain beyond what the rock holds runs off. Odds = share of 82 forecast versions x 16 settings that leave the rock dry. Seeps count only at Crow Hill, or elsewhere while snow on the ground melts (owner's rule). Past temperature, humidity and wind now come from airports. The old drying-hours model still runs for comparison only. It fits the one field report (Mormon dry Dec 9), but that visit doesn't narrow the settings: how much water the rock holds, shade and shelter are still partly guesses.
 - **2026-12-15:** Climb tab: first field report (Mormon Hollow dry on Dec 9, about 2 days after 1.09 in of measured rain). With that rain the model's setting of 30 drying hours per inch gives only 68% for that day; 22 or less fits. Setting not changed yet.
