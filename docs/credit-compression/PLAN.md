@@ -1,5 +1,5 @@
 # Credit spread compression: the plan, fixed before any result
-Status: approved
+Status: planned
 
 *Written 2026-12-16 at the owner's request ("Test credit spread compression as an indicator of a sell off to
 come"). The owner OK'd these rules on 2026-12-16 ("yeah run it with those rules").
@@ -60,4 +60,5 @@ choice of spread. They're fixed here and not tuned.
 
 ## Changes
 
-(none yet)
+- **2026-12-16: set aside before any result was seen.** The owner stopped it to test the opposite, spread
+  *de*compression, instead (`docs/credit-decompression/`). This test was never run.
