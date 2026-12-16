@@ -1,10 +1,11 @@
 # Credit spread decompression: the plan, fixed before any result
-Status: planned
+Status: approved
 
 *Written 2026-12-16 at the owner's request ("Wait sorry I want to test spread decompression"), replacing
 `docs/credit-compression/`, which was never run. A first version (BAA − AAA) was approved and committed the same day,
 then stopped by the owner before any result: "it should be signaling right now because spreads are widening right
-now to the extreme similiar to 2007 and 2018". This version changes the spread. Waiting for the owner's OK.*
+now to the extreme similiar to 2007 and 2018". This version changes the spread. The owner
+OK'd it on 2026-12-16 ("Ok go test"). **See Changes: there are two main tests, A and B.***
 
 ## The idea
 
@@ -74,3 +75,12 @@ widening, and chose every number and the choice of spread. They're fixed here an
   with it, after the owner pointed out that the signal should be on now. They were right: the junk spread went from 2.60 on
   Aug 28 to 3.91 on Dec 15, while BAA − AAA, which holds only investment-grade bonds, moved from 0.43 to 0.50 in 3
   months. The stopped command left no output, and no stock result was seen. The first version is in git (`f73d1e6`).
+- **2026-12-16, with the owner's OK, before any result:** the owner spelled out the theory: "when aaa and bbb are
+  decompressing a lot the market will suffer soon after". So AAA against BBB is no longer information only. There are
+  two main tests, each with its own verdicts:
+  - **Test A, the owner's AAA-BBB gap:** Moody's BAA − AAA under the rules approved in `f73d1e6`: lowest 10% of
+    the past 20 years within the previous 12 months, and a 3-month widening in the largest 20% of the past 20 years. From April 1940,
+    split at 1980. Moody's BAA is the long-history match for BBB.
+  - **Test B, the Fed's GZ spread:** as written above.
+  - Because there are two tests, each must reach **p < 0.025** instead of 0.05.
+  - "Soon after" stays at 12 months for the verdict. 3 and 6 months are also reported, for information only.
