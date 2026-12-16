@@ -1,9 +1,9 @@
 # Credit spread decompression: the plan, fixed before any result
-Status: planned
+Status: approved
 
 *Written 2026-12-16 at the owner's request ("Wait sorry I want to test spread decompression"), replacing
-`docs/credit-compression/`, which was never run. Waiting for the owner's OK. To be committed before the backtest
-runs. Changes go at the bottom.*
+`docs/credit-compression/`, which was never run. The owner OK'd these rules on 2026-12-16 ("Yeah run it").
+Committed before the backtest runs. Changes go at the bottom.*
 
 ## The idea
 
