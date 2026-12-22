@@ -51,8 +51,20 @@ CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset
 GROUP_ORDER = ["macro", "geopolitics", "business", "politics", "crypto", "other"]
 
 
+class _ClosingConn(sqlite3.Connection):
+    """`with db() as conn:` commits or rolls back but, in sqlite3, does not close the connection.
+    Unclosed ones piled up until the server hit "Too many open files" (Dec 22, after 7 days up).
+    This closes the connection when the `with` block ends."""
+
+    def __exit__(self, *exc):
+        try:
+            return super().__exit__(*exc)
+        finally:
+            self.close()
+
+
 def db() -> sqlite3.Connection:
-    conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=30)
+    conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=30, factory=_ClosingConn)
     conn.row_factory = sqlite3.Row
     return conn
 
