@@ -1,4 +1,4 @@
-"""Checks for the level maths in strategy_collector.py. Run from collectors/: python -m unittest test_strategy_collector"""
+# Checks for the level maths in strategy_collector.py. Run from collectors/: python -m unittest test_strategy_collector
 
 import unittest
 from datetime import date

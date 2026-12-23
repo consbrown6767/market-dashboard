@@ -1,4 +1,4 @@
-"""Tests for news_scan.py, using a made-up feed."""
+# Tests for news_scan.py, using a made-up feed.
 
 import unittest
 

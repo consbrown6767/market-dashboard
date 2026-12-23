@@ -1,27 +1,26 @@
-"""Gamma breakout tracker: runs the rules in scoring.py against live data and keeps score.
-
-The idea under test: when a liquid large-cap stock breaks above its options call wall and holds,
-dealer hedging pushes it further up. This makes predictions and checks them. It never trades.
-Rules: scoring.py and docs/gamma-strategy/. Stocks and their sector ETFs: shared/strategy.json.
-
-Each run (every 5 minutes in market hours, see install.sh):
-  1. Levels for the day, once: call wall, put wall and gamma flip. They use only what was known
-     before the open: this morning's OCC file (yesterday's closing open interest) and the last
-     option snapshot before today.
-  2. New 5-minute bars. SIP (full market, needed for the volume rule), so about 16 minutes behind
-     on the free plan: fine for checking predictions, not for trading.
-  3. The rules over each stock's day. Every finished breakout is logged, including failures:
-     they're the comparison group.
-  4. Grades at the three checkpoints: that day's close, the next close, three closes later.
-
-Tables: strategy_levels, strategy_events, strategy_grades, strategy_state, strategy_bars_5m.
-Events are written once and never changed. mode is 'live' for days the job ran on, and 'replay'
-for past days run afterwards with `replay` (same rules, same point-in-time inputs, but not a
-forward test, so the Gamma tab keeps them apart).
-
-Usage: python strategy_collector.py            normal run
-       python strategy_collector.py replay [YYYY-MM-DD]   rerun past days (default: first day possible)
-"""
+# Gamma breakout tracker: runs the rules in scoring.py against live data and keeps score.
+#
+# The idea under test: when a liquid large-cap stock breaks above its options call wall and holds,
+# dealer hedging pushes it further up. This makes predictions and checks them. It never trades.
+# Rules: scoring.py and docs/gamma-strategy/. Stocks and their sector ETFs: shared/strategy.json.
+#
+# Each run (every 5 minutes in market hours, see install.sh):
+#   1. Levels for the day, once: call wall, put wall and gamma flip. They use only what was known
+#      before the open: this morning's OCC file (yesterday's closing open interest) and the last
+#      option snapshot before today.
+#   2. New 5-minute bars. SIP (full market, needed for the volume rule), so about 16 minutes behind
+#      on the free plan: fine for checking predictions, not for trading.
+#   3. The rules over each stock's day. Every finished breakout is logged, including failures:
+#      they're the comparison group.
+#   4. Grades at the three checkpoints: that day's close, the next close, three closes later.
+#
+# Tables: strategy_levels, strategy_events, strategy_grades, strategy_state, strategy_bars_5m.
+# Events are written once and never changed. mode is 'live' for days the job ran on, and 'replay'
+# for past days run afterwards with `replay` (same rules, same point-in-time inputs, but not a
+# forward test, so the Gamma tab keeps them apart).
+#
+# Usage: python strategy_collector.py            normal run
+#        python strategy_collector.py replay [YYYY-MM-DD]   rerun past days (default: first day possible)
 
 from __future__ import annotations
 
@@ -86,7 +85,6 @@ def now_et() -> datetime:
 
 
 def calendar(keys: dict, start: date, end: date) -> dict[date, datetime]:
-    """Trading days between start and end, each with its closing time (half days close early)."""
     days = alpaca(ALPACA_TRADE, "/v2/calendar", keys, start=start.isoformat(), end=end.isoformat())
     return {date.fromisoformat(d["date"]): datetime.combine(date.fromisoformat(d["date"]),
                                                             time.fromisoformat(d["close"]), ET) for d in days}
@@ -101,8 +99,6 @@ def bs_gamma(spot: float, strike: float, years: float, iv: float) -> float:
 
 
 def net_gamma(contracts: list[tuple], spot: float, view: tuple[int, int]) -> float:
-    """Dealers' dollar gamma per 1% move if the stock were at `spot`.
-    contracts: (is_call, strike, years to expiry, implied vol, open interest)."""
     total = 0.0
     for is_call, strike, years, iv, oi in contracts:
         total += (view[0] if is_call else view[1]) * oi * 100 * bs_gamma(spot, strike, years, iv) * spot * spot * 0.01
@@ -110,7 +106,6 @@ def net_gamma(contracts: list[tuple], spot: float, view: tuple[int, int]) -> flo
 
 
 def gamma_flip(contracts: list[tuple], spot: float, view: tuple[int, int]) -> float | None:
-    """The price nearest `spot` where total dealer gamma changes sign, or None if it never does."""
     if not contracts:
         return None
     steps = round(FLIP_RANGE / FLIP_STEP)
@@ -126,8 +121,7 @@ def gamma_flip(contracts: list[tuple], spot: float, view: tuple[int, int]) -> fl
 # ---------- levels
 
 def walls(rows: list[tuple], day: date, window_days: int) -> dict:
-    """Call and put wall: the strike with the most open interest across expirations from `day` to
-    `day` + window. OCC's file still lists contracts for a day after they expire, so those are skipped."""
+    """OCC still lists contracts a day after expiry: skip them."""
     last = (day + timedelta(days=window_days)).isoformat()
     calls, puts = defaultdict(float), defaultdict(float)
     for expiration, strike, call_oi, put_oi in rows:
@@ -147,7 +141,6 @@ def last_snapshot_before(db, day: date) -> tuple[int, str] | None:
 
 
 def contracts_for(db, symbol: str, day: date, run: tuple[int, str]) -> list[tuple]:
-    """Open interest as of this morning's file, with implied vol from the last snapshot before today."""
     oi = {(e, k): (c or 0, p or 0) for e, k, c, p in db.execute(
         "SELECT expiration, strike, call_oi, put_oi FROM open_interest WHERE date = ? AND underlying = ? AND product = underlying",
         (day.isoformat(), symbol))}
@@ -181,7 +174,6 @@ def daily_closes(keys: dict, symbols: list[str], start: date) -> dict[str, dict[
 
 
 def compute_levels(db, day: date, closes: dict, mode: str) -> int:
-    """Levels for one day, once per stock. Returns how many were written."""
     cfg = config()
     view = DEALER_VIEWS[cfg["dealer_view"]]
     run = last_snapshot_before(db, day)
@@ -210,7 +202,6 @@ def compute_levels(db, day: date, closes: dict, mode: str) -> int:
 # ---------- bars
 
 def load_bars(db, keys: dict, symbols: list[str], start: datetime) -> int:
-    """Fetch regular-session 5-minute bars into strategy_bars_5m. Raw prices, because walls are real strikes."""
     cutoff = datetime.now(timezone.utc) - FREE_PLAN_DELAY
     token, total = None, 0
     while True:
@@ -241,7 +232,6 @@ def bars_on(db, symbol: str, day: date) -> list[scoring.Bar]:
 
 
 def volume_baseline(db, symbol: str, day: date, trading_days: list[date], lookback: int) -> dict[time, float]:
-    """Average cumulative volume by time of day over the previous `lookback` trading days."""
     totals, counts, used = defaultdict(float), defaultdict(int), 0
     for past in reversed([d for d in trading_days if d < day]):
         bars = bars_on(db, symbol, past)
@@ -261,7 +251,6 @@ def volume_baseline(db, symbol: str, day: date, trading_days: list[date], lookba
 # ---------- rules and grades
 
 def run_rules(db, day: date, trading_days: list[date], closes: dict, mode: str, live: bool) -> int:
-    """Apply scoring.py to each stock's day, logging finished breakouts. Returns how many were new."""
     cfg = config()
     logged = 0
     for (symbol, sector, prev_close, call_wall, flip) in db.execute(
@@ -302,7 +291,6 @@ def bars_since(db, symbol: str, start: str) -> list[scoring.Bar]:
 
 
 def grade_events(db, closes_by_day: dict[date, datetime]) -> int:
-    """Grade each event at every checkpoint the bars have reached. A grade is final once written."""
     days = sorted(closes_by_day)
     written = 0
     open_events = db.execute(
@@ -339,7 +327,6 @@ def symbols_needed() -> list[str]:
 
 
 def first_bar_needed(db, day: date) -> datetime:
-    """Where to resume bars: the last one stored, or enough history for the volume baseline."""
     last = db.execute("SELECT MAX(bar_end) FROM strategy_bars_5m").fetchone()[0]
     if last:
         return datetime.fromisoformat(last) - timedelta(hours=1)
@@ -347,7 +334,6 @@ def first_bar_needed(db, day: date) -> datetime:
 
 
 def process_days(db, keys: dict, days: list[date], mode: str) -> tuple[int, int, int]:
-    """Levels, rules and grades for these days. Returns (levels, new events, grades)."""
     span_start = (days[0] if days else now_et().date()) - timedelta(days=60)
     trading = calendar(keys, span_start, now_et().date() + timedelta(days=10))
     trading_days = sorted(trading)
@@ -377,7 +363,6 @@ def job_run(db, keys: dict) -> tuple[str, int, str]:
 
 
 def job_replay(db, keys: dict, start: date | None) -> tuple[str, int, str]:
-    """Past days, run after the fact. Stops before today, which belongs to the live job."""
     first = db.execute("SELECT MIN(date) FROM open_interest").fetchone()[0]
     earliest = date.fromisoformat(first) + timedelta(days=1)  # the first day with an earlier option snapshot
     start = max(start or earliest, earliest)

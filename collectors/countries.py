@@ -1,11 +1,10 @@
-"""Country stock-market rotation with real iShares country funds: momentum, reversal, value (dividend yield), low
-volatility, value + momentum, trend, filtered momentum. Plan fixed before any data: docs/countries/PLAN.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       Yahoo adjusted and raw closes (<T>_ADJ, <T>_RAW in index_daily) and dividends for the country funds
-  explore    sandbox 1997-04 to 2010-12 only; results to ~/MarketData/countries/explore-<date>.json
-  holdout    vault 2011-2026 for docs/countries/FINALISTS.md (must be committed)
-"""
+# Country stock-market rotation with real iShares country funds: momentum, reversal, value (dividend yield), low
+# volatility, value + momentum, trend, filtered momentum. Plan fixed before any data: docs/countries/PLAN.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       Yahoo adjusted and raw closes (<T>_ADJ, <T>_RAW in index_daily) and dividends for the country funds
+#   explore    sandbox 1997-04 to 2010-12 only; results to ~/MarketData/countries/explore-<date>.json
+#   holdout    vault 2011-2026 for docs/countries/FINALISTS.md (must be committed)
 
 from __future__ import annotations
 
@@ -112,7 +111,7 @@ def overlay_returns(d: dict, W: pd.DataFrame) -> pd.Series:
 
 
 def cum(R, a, b):
-    """Return over months t-a .. t-b (inclusive), known at the end of t."""
+    """Return over months t-a .. t-b, known at the end of t."""
     return (1 + R).shift(b).rolling(a - b + 1).apply(np.prod, raw=True) - 1
 
 
@@ -276,7 +275,7 @@ def main() -> int:
     elif cmd == "holdout":
         print(json.dumps(job_holdout(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/countries.py")
         return 1
     return 0
 

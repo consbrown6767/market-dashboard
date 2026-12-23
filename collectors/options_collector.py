@@ -1,24 +1,23 @@
-"""Options data collector: builds a forward history of open interest and option prices.
-
-Best free source per data type (tested 2026-10-26, see README):
-  open interest   OCC (official; Yahoo's numbers are identical, Alpaca's were 4 days stale)
-  option prices   Alpaca indicative feed (near live, with IV and greeks; Yahoo's are ~15 min old)
-  stock volume    Yahoo (live, all exchanges, regular hours); Alpaca SIP (15+ min old) as backup
-  stock price     Alpaca IEX (live)
-
-Jobs (run by launchd, see install.sh):
-  daily     OCC open interest at every strike, falling back to Yahoo for any symbol OCC fails.
-            Weekday mornings; open interest only changes once a day, overnight.
-  snapshot  Alpaca option chain prices, IV and greeks, plus underlying prices and volume.
-            Several times per trading day.
-  bars      Official full-market daily bars (raw) for the watchlist into stock_bars_daily. Weekday evenings.
-  backup    Compressed copy of everything that can't be re-downloaded, into the project's iCloud folder.
-  status    Print recent runs and row counts.
-
-Everything goes into ~/MarketData/options.db (SQLite, outside iCloud). Every run, including
-skipped and failed ones, is recorded in the `runs` table so gaps are visible.
-Research only: nothing here places orders.
-"""
+# Options data collector: builds a forward history of open interest and option prices.
+#
+# Best free source per data type (tested 2026-10-26, see README):
+#   open interest   OCC (official; Yahoo's numbers are identical, Alpaca's were 4 days stale)
+#   option prices   Alpaca indicative feed (near live, with IV and greeks; Yahoo's are ~15 min old)
+#   stock volume    Yahoo (live, all exchanges, regular hours); Alpaca SIP (15+ min old) as backup
+#   stock price     Alpaca IEX (live)
+#
+# Jobs (run by launchd, see install.sh):
+#   daily     OCC open interest at every strike, falling back to Yahoo for any symbol OCC fails.
+#             Weekday mornings; open interest only changes once a day, overnight.
+#   snapshot  Alpaca option chain prices, IV and greeks, plus underlying prices and volume.
+#             Several times per trading day.
+#   bars      Official full-market daily bars (raw) for the watchlist into stock_bars_daily. Weekday evenings.
+#   backup    Compressed copy of everything that can't be re-downloaded, into the project's iCloud folder.
+#   status    Print recent runs and row counts.
+#
+# Everything goes into ~/MarketData/options.db (SQLite, outside iCloud). Every run, including
+# skipped and failed ones, is recorded in the `runs` table so gaps are visible.
+# Research only: nothing here places orders.
 
 from __future__ import annotations
 
@@ -248,8 +247,6 @@ def num(x):
 # ---------- daily: OCC open interest (Yahoo fallback)
 
 def parse_occ(text: str, underlying: str) -> list[tuple]:
-    """Rows look like: NVDA  2026 10 30 220 000 C P 47889 9401 250000000.
-    Product can differ from the underlying for adjusted contracts (e.g. 2NVDA after a split)."""
     rows = []
     for line in text.splitlines():
         f = line.split()
@@ -265,7 +262,6 @@ def parse_occ(text: str, underlying: str) -> list[tuple]:
 
 
 def yahoo_oi(underlying: str) -> list[tuple]:
-    """Open interest by strike from Yahoo, all expirations. Same shape as parse_occ rows."""
     import yfinance as yf
     t = yf.Ticker(underlying)
     rows = []
@@ -284,8 +280,7 @@ SPLITS_START = "2016-01-01"
 
 
 def refresh_splits(db) -> int:
-    """Record every split with an ex-date up to today for the watchlist and anything in stock_bars_daily.
-    Future ex-dates are left out on purpose: adjusting before a split happens would be wrong."""
+    """Future ex-dates are skipped on purpose."""
     keys = load_keys()
     today = datetime.now(ET).date().isoformat()
     symbols = sorted(set(watchlist()["symbols"]) | {r[0] for r in db.execute("SELECT DISTINCT symbol FROM stock_bars_daily")})
@@ -474,8 +469,6 @@ MONTH_GRACE_DAYS = 3
 
 
 def _write_backup_file(name: str, objects, where: dict) -> tuple[int, int]:
-    """Export tables (schema + rows matching where[table], or all rows) and views into
-    backups/<name>.db.gz in one read transaction. Returns (rows, gz bytes)."""
     tmp = DATA_DIR / f"backup-tmp-{name}.db"
     tmp.unlink(missing_ok=True)
     dest = sqlite3.connect(tmp)
@@ -501,9 +494,6 @@ def _write_backup_file(name: str, objects, where: dict) -> tuple[int, int]:
 
 
 def _backup_politics() -> int:
-    """The political game machine's own logs and price snapshots, into backups/politics-data.tar.gz.
-    Its forecast and turn logs can't be recreated, and Kalshi only offers 14 days of past hours.
-    data/dev and data/history are left out: they're rebuilt from options.db and the public APIs."""
     home = DATA_DIR / "politics"
     if not home.exists():
         return 0
@@ -519,10 +509,6 @@ def _backup_politics() -> int:
 
 
 def job_backup(db, run_id: int) -> tuple[str, int, str]:
-    """Back up everything that can't be re-downloaded (everything except BACKUP_EXCLUDE):
-      options-core.db.gz       every non-monthly table in full, plus all table schemas and views
-      options-YYYY-MM.db.gz    that month's rows of each BACKUP_MONTHLY table
-    Indexes are skipped (collectors recreate them). Restore with collectors/restore_backup.py."""
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     objects = [o for o in db.execute("SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'view') "
                                      "AND name NOT LIKE 'sqlite_%' ORDER BY type = 'view', name")
@@ -569,8 +555,6 @@ BARS_BATCH = 20
 
 
 def job_bars(db, run_id: int) -> tuple[str, int, str]:
-    """Append raw SIP daily bars to stock_bars_daily for every watchlist symbol, from a few days before
-    each symbol's last stored bar up to now. Free plan: bars must end 16+ minutes ago."""
     keys = load_keys()
     symbols = watchlist()["symbols"]
     last = dict(db.execute("SELECT symbol, MAX(date) FROM stock_bars_daily GROUP BY symbol").fetchall())
@@ -612,7 +596,7 @@ def main() -> int:
         status(db)
         return 0
     if job not in JOBS:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/options_collector.py")
         return 2
     run_id = start_run(db, job)
     try:

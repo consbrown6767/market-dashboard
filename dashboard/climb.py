@@ -1,36 +1,35 @@
-"""Climb tab: which day this week each crag is most likely to be DRY.
-
-THE ODDS SHOWN come from the rock model in climb_rock.py (v2, 2026-12-15; read its top comment). rock_odds() feeds it
-and apply_odds() puts its answer on each day. The tally described further down is the OLD model: it still runs only so
-the two can be compared against field reports (prob_old). The `climb` job saves both every 3 hours (climb_odds).
-
-Data, fetched on demand when the tab is opened and cached on disk (cache_minutes, default 60):
-  - Open-Meteo ensemble API: all 82 versions of the American and European forecasts, 8 days, for the odds.
-  - Open-Meteo forecast API, history_days (30) past days + 8 ahead, hourly, one request for all crags. Past rain is the
-    weather model's estimate ("modeled"), not a rain gauge.
-  - NWS api.weather.gov: /points -> text forecast, and active alerts for the point.
-This page writes nothing to the database (the `climb` job does). Field reports (wet / dry / partly) are saved to shared/climb_reports.json.
-
-PAST RAIN IS MEASURED, not modeled (owner's rule, 2026-12-15: a weather model had put 2.4" on Crow Hill on Dec 7
-when the gauges around it read 0.4-0.64"). See measured_rain():
-  - amount: median of the nearest daily gauges (CoCoRaHS and NWS co-op observers, read about 7 am, via ACIS);
-  - timing, and everything since this morning's reading: the nearest airport's hourly gauge (ASOS, via IEM).
-  An hour neither covers falls back to the model and is counted in gauges.model_hours, which the page shows.
-  Past temperature, humidity and wind also come from the nearest airport at a similar height (rock_odds); past sun and
-  all future weather come from Open-Meteo.
-
-The OLD dryness model (v1) is a transparent running tally, hour by hour, settings in shared/climb_crags.json:
-  - Rain adds "drying hours owed": (dry_hours_base, for events of rain_min_in or more) + dry_hours_per_inch x
-    inches, times the crag's seepage multiplier (HIGH = 2x MEDIUM). Owed hours carry over between storms.
-  - Every dry hour pays some back: a small base, plus sun when it is on the face (by aspect), wind, and dry air
-    (temperature minus dew point). Very humid hours count little; days with a high under cold_high_f count half.
-  - Snow builds a snowpack (no drying while it snows); its melt (degree-hours above 32F) counts like rain.
-  - Seep check (groundwater, separate from the face drying): rain + melt soak into a "seep index" that drains with
-    a half-life. Over the crag's threshold = seeps running (dry chance capped at seep_cap); running seeps plus a
-    hard freeze = ice (NO). Snow on the ground = NO.
-  - A day's dry probability, judged at midday of the climbing window, = hours dried since the last real rain /
-    (hours dried + hours still owed). Forecast rain in the climbing window = automatic NO.
-"""
+# Climb tab: which day this week each crag is most likely to be DRY.
+#
+# THE ODDS SHOWN come from the rock model in climb_rock.py (v2, 2026-12-15; read its top comment). rock_odds() feeds it
+# and apply_odds() puts its answer on each day. The tally described further down is the OLD model: it still runs only so
+# the two can be compared against field reports (prob_old). The `climb` job saves both every 3 hours (climb_odds).
+#
+# Data, fetched on demand when the tab is opened and cached on disk (cache_minutes, default 60):
+#   - Open-Meteo ensemble API: all 82 versions of the American and European forecasts, 8 days, for the odds.
+#   - Open-Meteo forecast API, history_days (30) past days + 8 ahead, hourly, one request for all crags. Past rain is the
+#     weather model's estimate ("modeled"), not a rain gauge.
+#   - NWS api.weather.gov: /points -> text forecast, and active alerts for the point.
+# This page writes nothing to the database (the `climb` job does). Field reports (wet / dry / partly) are saved to shared/climb_reports.json.
+#
+# PAST RAIN IS MEASURED, not modeled (owner's rule, 2026-12-15: a weather model had put 2.4" on Crow Hill on Dec 7
+# when the gauges around it read 0.4-0.64"). See measured_rain():
+#   - amount: median of the nearest daily gauges (CoCoRaHS and NWS co-op observers, read about 7 am, via ACIS);
+#   - timing, and everything since this morning's reading: the nearest airport's hourly gauge (ASOS, via IEM).
+#   An hour neither covers falls back to the model and is counted in gauges.model_hours, which the page shows.
+#   Past temperature, humidity and wind also come from the nearest airport at a similar height (rock_odds); past sun and
+#   all future weather come from Open-Meteo.
+#
+# The OLD dryness model (v1) is a transparent running tally, hour by hour, settings in shared/climb_crags.json:
+#   - Rain adds "drying hours owed": (dry_hours_base, for events of rain_min_in or more) + dry_hours_per_inch x
+#     inches, times the crag's seepage multiplier (HIGH = 2x MEDIUM). Owed hours carry over between storms.
+#   - Every dry hour pays some back: a small base, plus sun when it is on the face (by aspect), wind, and dry air
+#     (temperature minus dew point). Very humid hours count little; days with a high under cold_high_f count half.
+#   - Snow builds a snowpack (no drying while it snows); its melt (degree-hours above 32F) counts like rain.
+#   - Seep check (groundwater, separate from the face drying): rain + melt soak into a "seep index" that drains with
+#     a half-life. Over the crag's threshold = seeps running (dry chance capped at seep_cap); running seeps plus a
+#     hard freeze = ice (NO). Snow on the ground = NO.
+#   - A day's dry probability, judged at midday of the climbing window, = hours dried since the last real rain /
+#     (hours dried + hours still owed). Forecast rain in the climbing window = automatic NO.
 from __future__ import annotations
 
 import hashlib
@@ -89,7 +88,6 @@ def _get(url: str, headers: dict | None = None, text: bool = False):
 
 
 def _cached(key: str, minutes: float, fetch):
-    """Reuse a reply younger than `minutes`; on a failed fetch fall back to any older copy (marked stale)."""
     CACHE.mkdir(parents=True, exist_ok=True)
     path = CACHE / f"{key}.json"
     old = json.loads(path.read_text()) if path.exists() else None
@@ -131,8 +129,7 @@ def _points(crag: dict) -> dict:
 
 
 def daily_gauges(crag: dict, S: dict, now: datetime) -> list[dict]:
-    """Nearest daily rain gauges read in the morning: [{name, miles, days: {date: inches}}], nearest first.
-    A reading dated D covers about 7 am on D-1 to 7 am on D. Missing and multi-day readings are dropped."""
+    """A reading dated D covers about 7 am D-1 to 7 am D."""
     la, lo, m = crag["lat"], crag["lon"], S["gauge_miles"]
     dy, dx = m / 69, m / (69 * math.cos(math.radians(la)))
     params = {"bbox": f"{lo - dx:.4f},{la - dy:.4f},{lo + dx:.4f},{la + dy:.4f}", "meta": ["name", "ll"],
@@ -157,8 +154,6 @@ def daily_gauges(crag: dict, S: dict, now: datetime) -> list[dict]:
 
 
 def airport_hours(crags: list[dict], S: dict, now: datetime) -> dict[str, tuple[list, dict, dict]]:
-    """Per crag: its airports nearest first [(id, name, miles, elevation m)], {airport: {hour label: inches}}, and
-    {airport: {hour label: (temp F, dew point F, wind knots, wind direction)}}, None where missing."""
     near: dict[str, list] = {}
     for c in crags:
         url = _points(c)["properties"]["observationStations"]
@@ -190,7 +185,6 @@ def airport_hours(crags: list[dict], S: dict, now: datetime) -> dict[str, tuple[
 
 
 def measured_rain(crag: dict, om: dict, S: dict, now: datetime, airports: tuple[list, dict, dict]) -> dict:
-    """Replace past hours of om's precipitation with gauge readings, in place. Returns what was used."""
     hv = om["hourly"]
     times, model = hv["time"], [_n(x) for x in hv["precipitation"]]
     idx = {t: i for i, t in enumerate(times)}
@@ -233,7 +227,6 @@ def measured_rain(crag: dict, om: dict, S: dict, now: datetime, airports: tuple[
 
 
 def ensembles(crags: list[dict], S: dict):
-    """Every version of the American and European forecasts: ({model: [per-crag hourly]}, fetched at, problems)."""
     coords = hashlib.sha1("|".join(f"{c['lat']:.4f},{c['lon']:.4f}" for c in crags).encode()).hexdigest()[:12]
     out, ats, bad = {}, [], []
     for m in ENSEMBLES:
@@ -257,8 +250,6 @@ def ensembles(crags: list[dict], S: dict):
 
 
 def rock_odds(crag: dict, i: int, om: dict, ens: dict, S: dict, now: datetime, airports: tuple, days: list[str] | None = None) -> dict:
-    """Dry odds from the rock model (climb_rock.py) for crag number i. om's past rain is already the gauges'.
-    Past temperature, dew point and wind come from the nearest airport at a similar height; sun is always modeled."""
     hv, times = om["hourly"], om["hourly"]["time"]
     last = now.strftime("%Y-%m-%dT%H:00")
     n_past = sum(t <= last for t in times)
@@ -301,7 +292,6 @@ BLOCKERS = {"rain": "rain during climbing hours", "snow": "snow on the ground", 
 
 
 def apply_odds(row: dict, odds: dict, S: dict) -> None:
-    """Put the rock model's odds on score_crag's days (its own number stays as prob_old) and re-pick the best days."""
     for d in row["days"]:
         d["prob_old"], new = d["prob"], odds["days"].get(d["date"])
         if new is None:
@@ -321,7 +311,6 @@ def apply_odds(row: dict, odds: dict, S: dict) -> None:
 
 
 def saved_odds(reports: list[dict]) -> None:
-    """Add to each field report what both models said that morning: the last odds saved before 9 am (None if none)."""
     try:
         db = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=10)
         try:
@@ -341,10 +330,6 @@ RAIN_MODELS = {"american": "gfs_seamless", "european": "ecmwf_ifs025"}
 
 
 def rain_by_day(crags: list[dict], om: list[dict], S: dict, now: datetime) -> dict[str, dict]:
-    """Per crag, calendar-day rain: past 7 days + today so far (gauges next to what each model said a few hours
-    ahead), and the next 7 days (rest of today first) from each model. Display only: the dryness model uses the
-    gauges and the main forecast. Past model hours come from the `climb` job's saved forecasts; hours from before
-    it started (2026-12-15) or that it missed come from Open-Meteo's record, which joins the first hours of each run."""
     coords = "|".join(f"{c['lat']:.4f},{c['lon']:.4f}" for c in crags)
     key = "rainmodels_" + hashlib.sha1(coords.encode()).hexdigest()[:12]
     q = urllib.parse.urlencode({
@@ -426,7 +411,6 @@ def _n(x, default=0.0):
 
 
 def drying_hour(h: dict, crag: dict, S: dict, day_high: float | None) -> tuple[float, float]:
-    """(drying earned this hour, sun share on the face). 1.0 = one good-drying hour."""
     hr = int(h["time"][11:13])  # Open-Meteo hour labels cover the hour that ENDS at the label
     start = (hr - 1) % 24
     share = min(_n(h["shortwave_radiation"]) / 600.0, 1.0)

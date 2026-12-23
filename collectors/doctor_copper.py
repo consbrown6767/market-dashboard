@@ -1,11 +1,10 @@
-"""Doctor Copper: move to T-bills when copper falls hard while stocks are still near their highs, come back
-when copper recovers. Plan (fixed before results): docs/doctor-copper/PLAN.md. Research only.
-
-    doctor_copper.py run <world-bank CMO-Historical-Data-Monthly.xlsx>
-
-Copper: World Bank monthly LME average 1960-2025 (the file is passed in, not stored), FRED PCOPPUSDM for 2026;
-daily check with Yahoo HG=F. Stocks: French US market and T-bill (ff_daily). Output: ~/MarketData/doctor_copper/.
-"""
+# Doctor Copper: move to T-bills when copper falls hard while stocks are still near their highs, come back
+# when copper recovers. Plan (fixed before results): docs/doctor-copper/PLAN.md. Research only.
+#
+#     doctor_copper.py run <world-bank CMO-Historical-Data-Monthly.xlsx>
+#
+# Copper: World Bank monthly LME average 1960-2025 (the file is passed in, not stored), FRED PCOPPUSDM for 2026;
+# daily check with Yahoo HG=F. Stocks: French US market and T-bill (ff_daily). Output: ~/MarketData/doctor_copper/.
 
 from __future__ import annotations
 
@@ -56,7 +55,6 @@ def money(r: pd.Series) -> dict:
 
 
 def run_rule(cu: pd.Series, mkt: pd.Series, win: int, high: int, min_hist: int) -> pd.Series:
-    """1 = in stocks, 0 = in T-bills, decided at the close of each period (applies to the next)."""
     chg = cu / cu.shift(win) - 1
     cut = chg.expanding(min_periods=min_hist).quantile(PCT)       # past and present only
     lvl = (1 + mkt).cumprod()
@@ -75,7 +73,7 @@ def run_rule(cu: pd.Series, mkt: pd.Series, win: int, high: int, min_hist: int) 
 
 
 def strat(pos: pd.Series, R: pd.Series, rf: pd.Series, lag: int = 1) -> pd.Series:
-    """lag 1: traded at the close it's decided (month end); lag 2: traded at the next day's close (daily)."""
+    """lag 1: trade at the month-end close; lag 2: at the next day's close."""
     w = pos.shift(lag).reindex(R.index).dropna()
     sw = w.diff().abs().fillna(0)
     return (w * R.loc[w.index] + (1 - w) * rf.loc[w.index] - COST * sw)
@@ -140,5 +138,5 @@ def run(xlsx: str) -> dict:
 
 if __name__ == "__main__":
     if len(sys.argv) != 3 or sys.argv[1] != "run":
-        raise SystemExit(__doc__)
+        raise SystemExit("usage:\n  doctor_copper.py run <world-bank CMO-Historical-Data-Monthly.xlsx>")
     print(json.dumps(run(sys.argv[2]), indent=1, default=str))

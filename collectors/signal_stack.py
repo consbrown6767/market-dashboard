@@ -1,8 +1,7 @@
-"""The signal stack: many weak published signals on S&P 500 stocks, directions fixed from the papers,
-equal weights, weekly. Plan fixed first: docs/signal-stack/PLAN.md. Research only.
-
-    signal_stack.py run      # the plan's test, once; writes ~/MarketData/signal_stack/results-<date>.json
-"""
+# The signal stack: many weak published signals on S&P 500 stocks, directions fixed from the papers,
+# equal weights, weekly. Plan fixed first: docs/signal-stack/PLAN.md. Research only.
+#
+#     signal_stack.py run      # the plan's test, once; writes ~/MarketData/signal_stack/results-<date>.json
 
 from __future__ import annotations
 
@@ -69,7 +68,6 @@ def load():
 
 
 def weeks(idx: pd.DatetimeIndex) -> list[tuple[int, int]]:
-    """(signal day, entry day) positions: the last trading day on or before Tuesday, and the day after."""
     out = []
     iso = idx.isocalendar()
     for _, g in pd.Series(np.arange(len(idx)), index=idx).groupby([iso.year.values, iso.week.values]):
@@ -80,7 +78,6 @@ def weeks(idx: pd.DatetimeIndex) -> list[tuple[int, int]]:
 
 
 def build_signals(close, volume, earn, div, iv, ov, wk):
-    """{name: frame of raw values at each signal day (rows) by symbol}. Uses data up to the signal day only."""
     r = close.pct_change(fill_method=None)
     m = r["SPY"]
     S = [s for s, _ in wk]
@@ -309,5 +306,5 @@ def run() -> dict:
 
 if __name__ == "__main__":
     if sys.argv[1:] != ["run"]:
-        raise SystemExit(__doc__)
+        raise SystemExit("usage:\n  signal_stack.py run      # the plan's test, once; writes ~/MarketData/signal_stack/results-<date>.json")
     print(json.dumps(run(), indent=1, default=str))

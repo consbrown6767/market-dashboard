@@ -1,8 +1,7 @@
-"""Tests for the S&P 500 move-size model (spx_move.py): no peeking, inputs from the right day, the Fed
-calendar parser, and the evening guard against half-finished bars. Synthetic data, no database or network.
-
-Run from collectors/:  ~/MarketData/.venv/bin/python -m unittest test_spx_move
-"""
+# Tests for the S&P 500 move-size model (spx_move.py): no peeking, inputs from the right day, the Fed
+# calendar parser, and the evening guard against half-finished bars. Synthetic data, no database or network.
+#
+# Run from collectors/:  ~/MarketData/.venv/bin/python -m unittest test_spx_move
 
 import unittest
 from datetime import datetime

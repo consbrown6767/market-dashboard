@@ -1,17 +1,16 @@
-"""Live paper record of three trading rules: leveraged trend (SSO above SPY's 200-day average), the
-10-month trend (SPY), and the pre-Fed drift (SPY from 2 pm the day before a Fed decision to 2 pm on it).
-Nothing is traded. Positions are written before they take effect, never edited, hash-chained, and
-scored afterwards from real prices next to SPY. Plan fixed before the start: docs/paper-record/PLAN.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  (none)     the job: log due positions, mark finished days (launchd, weekdays 09:10, 16:40, 20:40)
-  status     the summary as JSON
-  verify     recompute both hash chains
-
-Tables: paper_positions (decisions), paper_marks (daily or per-meeting results), paper_skips.
-This module's reading parts (summary, verify) use only the standard library, so the dashboard server
-can import them on its read-only connection.
-"""
+# Live paper record of three trading rules: leveraged trend (SSO above SPY's 200-day average), the
+# 10-month trend (SPY), and the pre-Fed drift (SPY from 2 pm the day before a Fed decision to 2 pm on it).
+# Nothing is traded. Positions are written before they take effect, never edited, hash-chained, and
+# scored afterwards from real prices next to SPY. Plan fixed before the start: docs/paper-record/PLAN.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   (none)     the job: log due positions, mark finished days (launchd, weekdays 09:10, 16:40, 20:40)
+#   status     the summary as JSON
+#   verify     recompute both hash chains
+#
+# Tables: paper_positions (decisions), paper_marks (daily or per-meeting results), paper_skips.
+# This module's reading parts (summary, verify) use only the standard library, so the dashboard server
+# can import them on its read-only connection.
 
 from __future__ import annotations
 
@@ -94,7 +93,6 @@ def _last_hash(db, table: str) -> str | None:
 # ---------- writing (the job only)
 
 def log_position(db, strategy: str, signal_date: str, trade_at: datetime, position: dict, inputs: dict) -> int | None:
-    """Write one decision. Refused once its trade time has passed; None if already logged."""
     s = STRATEGIES[strategy]
     now = _now()
     if now >= trade_at:
@@ -176,7 +174,6 @@ def _sharpe(ex: list[float]) -> float | None:
 
 
 def summary(db) -> dict:
-    """Everything the Scorecard panel shows, per strategy."""
     if not _exists(db, "paper_positions"):
         return {"ready": False, "strategies": []}
     out = []
@@ -278,7 +275,7 @@ def _minute_close(keys, alpaca, data_base, sym: str, at: datetime) -> float | No
 
 
 def _rf_by_day(db, days: list[str]) -> dict[str, float]:
-    """Daily T-bill return for each trading day: the latest DTB3 known the day before, /360 per calendar day."""
+    """Latest DTB3 known the day before, /360 per calendar day."""
     rates = db.execute("SELECT date, value FROM rates_daily WHERE series='DTB3' ORDER BY date").fetchall()
     out = {}
     for i in range(1, len(days)):
@@ -304,7 +301,6 @@ def _refresh_tbill(db) -> str:
 
 
 def _trend_signals(db, key: str, cal: list[dict], done: list[str], closes: dict, notes: list) -> None:
-    """Log every due signal of a trend rule; skip ones whose trade close has passed."""
     s = STRATEGIES[key]
     days = [c["date"] for c in cal]
     close_at = {c["date"]: c["close"] for c in cal}
@@ -474,7 +470,7 @@ def main() -> int:
     elif cmd == "verify":
         print(json.dumps(verify(db), indent=1))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/paper_record.py")
         return 1
     return 0
 

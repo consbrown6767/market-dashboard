@@ -1,12 +1,11 @@
-"""Math exploration: 15 versions of 8 methods (absorption ratio, turbulence, hidden Markov regimes, variance risk
-premium, lasso lead-lag, random-matrix minimum variance, machine learning on industries, variance-ratio trend).
-Plan fixed before any data was looked at: docs/exploration/PLAN.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  explore    the sandbox (data up to 2005-12-31 only); results to ~/MarketData/exploration/explore-<date>.json
-  holdout    opens the vault (2006-2026) for the finalists in docs/exploration/FINALISTS.md; refuses unless
-             that file is committed in git and unchanged
-"""
+# Math exploration: 15 versions of 8 methods (absorption ratio, turbulence, hidden Markov regimes, variance risk
+# premium, lasso lead-lag, random-matrix minimum variance, machine learning on industries, variance-ratio trend).
+# Plan fixed before any data was looked at: docs/exploration/PLAN.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   explore    the sandbox (data up to 2005-12-31 only); results to ~/MarketData/exploration/explore-<date>.json
+#   holdout    opens the vault (2006-2026) for the finalists in docs/exploration/FINALISTS.md; refuses unless
+#              that file is committed in git and unchanged
 
 from __future__ import annotations
 
@@ -87,8 +86,7 @@ def month_ends(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
 # ---------------------------------------------------------------- turning signals into returns
 
 def from_daily_weights(d: dict, w: pd.Series) -> pd.Series:
-    """w[t] = weight in the market on day t, already decided from data up to t-1. Monthly returns.
-    Signals always come from d["mkt"] and d["ind"]; what's held is d["hold"] if set (SPY in the vault)."""
+    """w[t] is decided from data up to t-1."""
     h = d.get("hold", d["mkt"])
     w = w[w.index.isin(h.index)]
     m = h.loc[w.index]
@@ -98,7 +96,7 @@ def from_daily_weights(d: dict, w: pd.Series) -> pd.Series:
 
 
 def from_monthly_weights(d: dict, w: pd.Series) -> pd.Series:
-    """w[month] decided from data up to the end of the previous month."""
+    """w[month] is decided from data up to the previous month's end."""
     h = d.get("hold", d["mkt"])
     mm = monthly(h["ex"] + h["rf"])
     rf = monthly(h["rf"])
@@ -109,7 +107,6 @@ def from_monthly_weights(d: dict, w: pd.Series) -> pd.Series:
 
 
 def from_industry_weights(d: dict, W: pd.DataFrame, fee: float = 0.0) -> pd.Series:
-    """W: rows = months (decided at the end of the month before), columns = industries."""
     R = monthly(d["ind"])
     W = W.fillna(0.0)
     W.index = pd.PeriodIndex(W.index, freq="M")
@@ -121,7 +118,6 @@ def from_industry_weights(d: dict, W: pd.DataFrame, fee: float = 0.0) -> pd.Seri
 # ---------------------------------------------------------------- 1. absorption ratio
 
 def absorption(d: dict, window: int = 500) -> pd.Series:
-    """Share of variance in the top fifth of eigenvectors, each day, from the last `window` days."""
     X = d["ind"]
     out = {}
     vals = X.values
@@ -138,7 +134,6 @@ def absorption(d: dict, window: int = 500) -> pd.Series:
 
 
 def ar_signal(ar: pd.Series) -> pd.Series:
-    """Standardized shift: 15-day average minus 1-year average, over the 1-year standard deviation. >1 = fragile."""
     return (ar.rolling(15).mean() - ar.rolling(252).mean()) / ar.rolling(252).std()
 
 
@@ -159,8 +154,6 @@ def s1b(d, cache):
 # ---------------------------------------------------------------- 2. turbulence
 
 def turbulence(d: dict, window: int = 2500) -> pd.Series:
-    """Mahalanobis distance of each day's industry returns from the past `window` days (mean and covariance
-    re-estimated at each month start, from data before that month)."""
     X = d["ind"]
     out = {}
     starts = pd.Series(X.index, index=X.index).groupby(X.index.to_period("M")).first()
@@ -202,7 +195,6 @@ def s2b(d, cache):
 # ---------------------------------------------------------------- 3. hidden Markov regimes
 
 def _forward(x, p, mu, sd, A):
-    """Filtered state probabilities (scaled forward pass). Returns (alpha, scale)."""
     T = len(x)
     B = np.exp(-0.5 * ((x[:, None] - mu) / sd) ** 2) / (sd * math.sqrt(2 * math.pi)) + 1e-300
     al = np.empty((T, 2))
@@ -243,8 +235,6 @@ def fit_hmm(x, init=None, iters=60):
 
 
 def hmm_calm_prob(d: dict) -> pd.Series:
-    """Each day's filtered chance of the calm (lower-variance) state, with parameters fitted on all
-    years before the current one (refit each January, from 10 years of history)."""
     x = d["mkt"]["ex"].dropna()
     years = sorted(set(x.index.year))
     out, init = [], None
@@ -521,7 +511,6 @@ def stats_vs(r: pd.Series, b: pd.Series, rf: pd.Series) -> dict:
 
 
 def deflated_gap(r_ex: np.ndarray, b_ex: np.ndarray, trial_gaps: list[float]) -> float:
-    """Chance the Sharpe gap is real given N tries (Bailey & López de Prado, applied to the monthly gap)."""
     n = len(r_ex)
     sr_r, sr_b = r_ex.mean() / r_ex.std(ddof=1), b_ex.mean() / b_ex.std(ddof=1)
     gap = sr_r - sr_b
@@ -578,13 +567,12 @@ def main() -> int:
     elif cmd == "holdout":
         print(json.dumps(job_holdout(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/exploration.py")
         return 1
     return 0
 
 
 def finalists() -> list[str]:
-    """Version names listed in FINALISTS.md as '- finalist: <name>'."""
     names = [ln.split(":", 1)[1].strip() for ln in FINALISTS.read_text().splitlines() if ln.startswith("- finalist:")]
     unknown = [n for n in names if n not in METHODS]
     if unknown or not names or len(names) > 3:

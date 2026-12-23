@@ -1,20 +1,19 @@
-"""Deterministic prediction rules for the gamma breakout tracker.
-
-Pure functions only: no data fetching, no I/O, standard library only.
-See SCORING.md for what to pass in and what comes back.
-
-Rules (agreed 2026-10-21):
-  Requirements (all must pass, or no prediction):
-    1. A 5-minute bar closes above the call wall (crossing up from at/below it).
-    2. None of the next 6 bars closes below the wall (30-minute hold).
-    3. Cumulative volume at decision time > 1.5x the 20-day average by that time.
-  Score (ranks breakouts that pass every requirement):
-    +1 sector ETF above both its open and its previous close
-    +1 price above the gamma flip
-    +1 crowded shorts / expensive borrow (only when data exists)
-  Decision: all requirements and score >= 1 -> prediction; score >= 2 -> strong.
-  Breakout bar must close by 15:30 ET. At most one prediction per stock per day.
-"""
+# Deterministic prediction rules for the gamma breakout tracker.
+#
+# Pure functions only: no data fetching, no I/O, standard library only.
+# See SCORING.md for what to pass in and what comes back.
+#
+# Rules (agreed 2026-10-21):
+#   Requirements (all must pass, or no prediction):
+#     1. A 5-minute bar closes above the call wall (crossing up from at/below it).
+#     2. None of the next 6 bars closes below the wall (30-minute hold).
+#     3. Cumulative volume at decision time > 1.5x the 20-day average by that time.
+#   Score (ranks breakouts that pass every requirement):
+#     +1 sector ETF above both its open and its previous close
+#     +1 price above the gamma flip
+#     +1 crowded shorts / expensive borrow (only when data exists)
+#   Decision: all requirements and score >= 1 -> prediction; score >= 2 -> strong.
+#   Breakout bar must close by 15:30 ET. At most one prediction per stock per day.
 
 from __future__ import annotations
 
@@ -91,7 +90,6 @@ def _regular_session(bars: Sequence[Bar]) -> List[Bar]:
 
 
 def evaluate_day(day: StockDay) -> DayResult:
-    """Run the rules over one stock's day. Safe to call again each time a new bar arrives."""
     bars = _regular_session(day.bars)
     wall = day.call_wall
     events: List[Event] = []
@@ -185,11 +183,6 @@ class Grade:
 
 
 def grade_prediction(prediction: Event, bars_after: Sequence[Bar], checkpoint: datetime) -> Grade:
-    """Check a prediction at one checkpoint (end of day, next day close, 3 days later).
-
-    bars_after: the stock's 5-minute bars from the prediction onward, any number of days.
-    checkpoint: end time of the last bar to include, e.g. 16:00 ET on the check day.
-    """
     seen = [b for b in _regular_session(bars_after) if prediction.decision_time < b.end <= checkpoint]
     broke = next((b.end for b in seen if b.close < prediction.call_wall), None)
     price = seen[-1].close if seen else None

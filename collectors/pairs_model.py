@@ -1,12 +1,11 @@
-"""Pairs trading model (Gatev, Goetzmann & Rouwenhorst 2006, distance method) on S&P 500 members at
-the time. Plan fixed before any result: docs/pairs/PLAN.md. Write-up: docs/pairs/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  members    S&P 500 members and sectors at each year-end 2014-2025, from Wikipedia's edit history,
-             into shared/sp500_history.json
-  prices     Alpaca split- and dividend-adjusted daily bars (2016 on) for every past member, into daily_bars_adj
-  backtest   run the plan; results to ~/MarketData/pairs/backtest-<date>.json
-"""
+# Pairs trading model (Gatev, Goetzmann & Rouwenhorst 2006, distance method) on S&P 500 members at
+# the time. Plan fixed before any result: docs/pairs/PLAN.md. Write-up: docs/pairs/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   members    S&P 500 members and sectors at each year-end 2014-2025, from Wikipedia's edit history,
+#              into shared/sp500_history.json
+#   prices     Alpaca split- and dividend-adjusted daily bars (2016 on) for every past member, into daily_bars_adj
+#   backtest   run the plan; results to ~/MarketData/pairs/backtest-<date>.json
 
 from __future__ import annotations
 
@@ -160,8 +159,6 @@ def choose_pairs(form: pd.DataFrame, sectors: dict, n: int, same_sector: bool) -
 
 
 def trade_pair(p_a: np.ndarray, p_b: np.ndarray, sd: float, cost: float, borrow: float) -> tuple[np.ndarray, list]:
-    """Daily P&L (in $, $1 a side) of one pair over the trading period. p_* are prices from the last
-    formation day (index 0) through the trading days; NaN after a delisting."""
     n = len(p_a)
     a = pd.Series(p_a).ffill().values
     b = pd.Series(p_b).ffill().values
@@ -316,7 +313,7 @@ def main() -> int:
     elif cmd == "backtest":
         print(json.dumps(job_backtest(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/pairs_model.py")
         return 1
     return 0
 

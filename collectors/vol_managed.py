@@ -1,12 +1,11 @@
-"""Volatility-managed market model (Moreira & Muir 2017): hold more of the market after calm months,
-less after wild ones. Plan fixed before any result: docs/vol-managed/PLAN.md. Write-up:
-docs/vol-managed/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python):
-  data       download Kenneth French's daily market, international and 49-industry returns into ff_daily
-  backtest   run the plan's full test; results to ~/MarketData/vol_managed/backtest-<date>.json
-  now        today's amount for the coming month (from the latest data)
-"""
+# Volatility-managed market model (Moreira & Muir 2017): hold more of the market after calm months,
+# less after wild ones. Plan fixed before any result: docs/vol-managed/PLAN.md. Write-up:
+# docs/vol-managed/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python):
+#   data       download Kenneth French's daily market, international and 49-industry returns into ff_daily
+#   backtest   run the plan's full test; results to ~/MarketData/vol_managed/backtest-<date>.json
+#   now        today's amount for the coming month (from the latest data)
 
 from __future__ import annotations
 
@@ -57,7 +56,6 @@ CREATE TABLE IF NOT EXISTS ff_daily (
 # ---------------------------------------------------------------- data
 
 def _parse_french(text: str) -> pd.DataFrame:
-    """First table of a French CSV: rows 'YYYYMMDD, v1, v2...' under a header line; percent -> decimal."""
     lines = text.splitlines()
     header, rows = None, []
     for ln in lines:
@@ -93,7 +91,6 @@ def job_data(db) -> tuple[str, int, str]:
 
 
 def load(db, dataset: str, series: str | None = None) -> pd.DataFrame:
-    """Daily frame with columns ex (excess return) and rf, indexed by date."""
     us = pd.read_sql("SELECT date, series, ret FROM ff_daily WHERE dataset='us'", db).pivot(
         index="date", columns="series", values="ret")
     if dataset == "ind49":
@@ -118,8 +115,6 @@ def load(db, dataset: str, series: str | None = None) -> pd.DataFrame:
 # ---------------------------------------------------------------- the rule
 
 def monthly(df: pd.DataFrame, measure: str = "var1m") -> pd.DataFrame:
-    """One row per month: market total return R, T-bill return rf, jumpiness measured in that month,
-    first-day pieces (for the one-day delay check)."""
     m = df.index.to_period("M")
     g = df.groupby(m)
     tot = (1 + df["ex"] + df["rf"])
@@ -151,7 +146,7 @@ def monthly(df: pd.DataFrame, measure: str = "var1m") -> pd.DataFrame:
 
 
 def weights(mo: pd.DataFrame, cap: float) -> pd.Series:
-    """Amount held in month t, decided at the end of month t-1 from data through t-1 only."""
+    """Held in month t, decided from data through t-1."""
     s = (1.0 / mo["jump"]).shift(1)             # signal known at the end of the month before
     managed = s * mo["x"]
     w = pd.Series(np.nan, index=mo.index)
@@ -165,7 +160,6 @@ def weights(mo: pd.DataFrame, cap: float) -> pd.Series:
 
 def run_strategy(mo: pd.DataFrame, w: pd.Series, cost: float = TRADE_COST, spread: float = BORROW_SPREAD,
                  delay: bool = False) -> pd.Series:
-    """Monthly returns of the managed portfolio, after trading and borrowing costs."""
     out, w_held = [], None
     for t, row in mo.iterrows():
         wt = w.get(t)
@@ -352,7 +346,7 @@ def main() -> int:
         res = job_backtest(db)
         print(json.dumps(res, indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/vol_managed.py")
         return 1
     return 0
 

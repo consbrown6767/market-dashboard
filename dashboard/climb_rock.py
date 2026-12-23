@@ -1,25 +1,24 @@
-"""Climb tab, rock model v2 (2026-12-15): is there still water on the rock? Replaces "drying hours owed per inch".
-
-A heat-and-water balance on a vertical wall, hour by hour (10-minute steps). Nothing is weighted by hand: sun, wind,
-warmth and dry air act through physics, so their influence changes with conditions.
-  - WATER on the face (mm): rain and snowmelt fill it up to `rock_water_mm` (what rock and cracks can hold); anything
-    beyond that runs off, so a big storm needs no more drying than a moderate one. Evaporation empties it; humid air
-    on cold rock adds to it (condensation). Dry = under DRY_MM.
-  - EVAPORATION = h / gamma x (vapour pressure at the ROCK's temperature - vapour pressure of the air).
-  - WIND: h = 1.4 + 6.5 v when it blows onto the wall, 1.4 + 4.4 v on a sheltered (leeward) wall, v in m/s at the rock
-    (published building-wall fits, University of Debrecen). Airport/model wind is cut by `wind_at_rock` (trees, hillside).
-  - SUN: the sun's height and bearing for that date, hour and place; the direct beam counts by the angle at which it
-    hits the wall, light from the sky and ground separately. `sun_open` is the share that trees and terrain let through.
-  - ROCK TEMPERATURE: about 10 cm of granite warmed by sun, cooled by wind, evaporation and the night sky, and tied to
-    the last days' average air temperature deeper in. Below 32F the water is ice, which evaporates much more slowly;
-    a cold wind gets it there faster.
-  - SEEPS count only where they are known (seepage HIGH: rain and melt over weeks), or, elsewhere, while snow lies on
-    the ground and is melting (owner's rule, 2026-12-15).
-
-Probability = share of runs in which the rock is dry at midday of the climbing window and no real rain falls in it.
-Runs = every member of the American and European ensembles (each model counts half) x `draws` settings picked evenly
-across the unknowns' ranges. Chances for days further out are vaguer because the members spread out.
-"""
+# Climb tab, rock model v2 (2026-12-15): is there still water on the rock? Replaces "drying hours owed per inch".
+#
+# A heat-and-water balance on a vertical wall, hour by hour (10-minute steps). Nothing is weighted by hand: sun, wind,
+# warmth and dry air act through physics, so their influence changes with conditions.
+#   - WATER on the face (mm): rain and snowmelt fill it up to `rock_water_mm` (what rock and cracks can hold); anything
+#     beyond that runs off, so a big storm needs no more drying than a moderate one. Evaporation empties it; humid air
+#     on cold rock adds to it (condensation). Dry = under DRY_MM.
+#   - EVAPORATION = h / gamma x (vapour pressure at the ROCK's temperature - vapour pressure of the air).
+#   - WIND: h = 1.4 + 6.5 v when it blows onto the wall, 1.4 + 4.4 v on a sheltered (leeward) wall, v in m/s at the rock
+#     (published building-wall fits, University of Debrecen). Airport/model wind is cut by `wind_at_rock` (trees, hillside).
+#   - SUN: the sun's height and bearing for that date, hour and place; the direct beam counts by the angle at which it
+#     hits the wall, light from the sky and ground separately. `sun_open` is the share that trees and terrain let through.
+#   - ROCK TEMPERATURE: about 10 cm of granite warmed by sun, cooled by wind, evaporation and the night sky, and tied to
+#     the last days' average air temperature deeper in. Below 32F the water is ice, which evaporates much more slowly;
+#     a cold wind gets it there faster.
+#   - SEEPS count only where they are known (seepage HIGH: rain and melt over weeks), or, elsewhere, while snow lies on
+#     the ground and is melting (owner's rule, 2026-12-15).
+#
+# Probability = share of runs in which the rock is dry at midday of the climbing window and no real rain falls in it.
+# Runs = every member of the American and European ensembles (each model counts half) x `draws` settings picked evenly
+# across the unknowns' ranges. Chances for days further out are vaguer because the members spread out.
 from __future__ import annotations
 
 import math
@@ -43,7 +42,6 @@ STEPS = 6                 # per hour
 
 
 def sun_position(when: datetime, lat: float, lon: float) -> tuple[float, float]:
-    """(height above the horizon, compass bearing) of the sun, degrees (NOAA's short formulas)."""
     u = when.astimezone(timezone.utc)
     g = 2 * math.pi / 365 * (u.timetuple().tm_yday - 1 + (u.hour + u.minute / 60 - 12) / 24)
     eqt = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g) - 0.014615 * math.cos(2 * g)
@@ -58,12 +56,10 @@ def sun_position(when: datetime, lat: float, lon: float) -> tuple[float, float]:
 
 
 def vapour(t):
-    """Saturation vapour pressure, kPa: over water above freezing, over ice below."""
     return np.where(t >= 0, 0.6108 * np.exp(17.27 * t / (t + 237.3)), 0.6108 * np.exp(21.875 * t / (t + 265.5)))
 
 
 def draws(crag: dict, S: dict) -> dict[str, np.ndarray]:
-    """Settings for each run: evenly spread over each unknown's range, shuffled with a fixed seed."""
     n, rng = S["draws"], np.random.default_rng(7)
     spread = lambda: (rng.permutation(n) + 0.5) / n  # noqa: E731
     between = lambda r: r[0] + (r[1] - r[0]) * spread()  # noqa: E731
@@ -79,7 +75,6 @@ def draws(crag: dict, S: dict) -> dict[str, np.ndarray]:
 
 
 def advance(st: dict, P: dict, w: dict, alt: float, az: float, S: dict, known_seep: bool) -> dict:
-    """One hour. st: water (mm), rock temp, deep temp, snowpack / seep index / 24 h melt (inches of water)."""
     rain, t, td = w["rain"], w["t"], w["td"]
     ea = vapour(np.minimum(td, t))
     snow = np.where(t <= (S["rain_snow_f"] - 32) / 1.8, rain, 0.0)
@@ -124,8 +119,7 @@ def seeping(st: dict, P: dict, S: dict, known: bool):
 
 def run(crag: dict, S: dict, times: list[str], past: dict[str, np.ndarray], n_past: int,
         members: list[tuple[str, dict[str, np.ndarray]]], days: list[str], spinup_days: int = 14) -> dict:
-    """times: hour labels (each marks its hour's END, Eastern). past: arrays for times[:n_past], measured where possible.
-    members: [(model, arrays for every label; only times[n_past:] are read)]. Returns {date: odds and typical values}."""
+    """Each hour label marks its hour's end, Eastern."""
     P, K, known = draws(crag, S), S["draws"], crag.get("seepage") == "HIGH"
     angles = [sun_position(datetime.fromisoformat(x).replace(tzinfo=TZ) - timedelta(minutes=30), crag["lat"], crag["lon"]) for x in times]
     zero = np.zeros(K)

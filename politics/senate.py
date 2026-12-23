@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""The 2028 Senate map: simulate every seat in the same worlds as the presidential model.
-
-Each seat's Democratic margin is:
-    state lean (2024 result vs the nation) + national environment + incumbent edge + noise
-
-Every seat shares the same environment in a given simulated race, so seats tend to swing
-together. Sharing it with the presidential race also gives joint odds such as a Democratic
-sweep. Seats stay independent of market prices, which are only compared afterwards.
-
-Usage: python3 senate.py
-"""
+# The 2028 Senate map: simulate every seat in the same worlds as the presidential model.
+#
+# Each seat's Democratic margin is:
+#     state lean (2024 result vs the nation) + national environment + incumbent edge + noise
+#
+# Every seat shares the same environment in a given simulated race, so seats tend to swing
+# together. Sharing it with the presidential race also gives joint odds such as a Democratic
+# sweep. Seats stay independent of market prices, which are only compared afterwards.
+#
+# Usage: python3 senate.py
 
 from __future__ import annotations
 
@@ -59,7 +58,6 @@ def dem_controls(dem_seats: int, dem_president: bool) -> bool:
 
 
 def simulate_senate(senate_map: dict, draws: list, seed: int = SEED, shift: float = 0.0) -> dict:
-    """shift adds points to every seat. Only the market and weighted worlds use it."""
     rng = random.Random(seed + 1)
     seats = senate_map["seats"]
     national = senate_map["national_2024_margin"]
@@ -114,7 +112,6 @@ def midpoint(row: dict) -> float | None:
 
 
 def latest_markets(path: Path = SNAPSHOTS) -> dict:
-    """The newest snapshot as simple numbers: Democratic odds per state, plus control."""
     if not path.exists():
         return {}
     snapshot = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
@@ -141,9 +138,7 @@ def latest_markets(path: Path = SNAPSHOTS) -> dict:
 
 
 def market_seat_check(result: dict, markets: dict, senate_map: dict) -> dict:
-    """Do Kalshi's state prices add up to its seat-count market? States with no market use the
-    model. Prices are also shown with a floor removed, because long-dated prices rarely go below
-    about 8% even in safe states, which pulls the total toward the middle."""
+    """Long-dated prices rarely go below ~8%, so a floor is removed too."""
     floor = FLOOR_PRICE
     base = senate_map["not_up_in_2028"]["D"] + sum(s["p_dem"] for s in senate_map["uncalled_2026"]["seats"])
     raw_total = adjusted_total = base

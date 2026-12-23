@@ -1,15 +1,14 @@
-"""Round 4 strategies (leveraged trend, dual momentum, four-factor mix, trend-filtered near misses,
-CBOE option strategies) and the tournament of every strategy tested on 2026-11-12, on one common
-window against SPY. Plan fixed before any result: docs/tournament/PLAN.md. Write-up:
-docs/tournament/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       CBOE PUT, BXM, PPUT, CLL daily history and the S&P 500 total return (Yahoo ^SP500TR)
-             into index_daily
-  backtest   round 4 verdicts and the tournament; results to ~/MarketData/tournament/backtest-<date>.json
-  confirm    leveraged trend confirmation test (CONFIRM_PLAN.md): fresh markets, the real SSO fund, 10-year
-             stretches; downloads SSO and SPY adjusted closes from Yahoo into index_daily first
-"""
+# Round 4 strategies (leveraged trend, dual momentum, four-factor mix, trend-filtered near misses,
+# CBOE option strategies) and the tournament of every strategy tested on 2026-11-12, on one common
+# window against SPY. Plan fixed before any result: docs/tournament/PLAN.md. Write-up:
+# docs/tournament/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       CBOE PUT, BXM, PPUT, CLL daily history and the S&P 500 total return (Yahoo ^SP500TR)
+#              into index_daily
+#   backtest   round 4 verdicts and the tournament; results to ~/MarketData/tournament/backtest-<date>.json
+#   confirm    leveraged trend confirmation test (CONFIRM_PLAN.md): fresh markets, the real SSO fund, 10-year
+#              stretches; downloads SSO and SPY adjusted closes from Yahoo into index_daily first
 
 from __future__ import annotations
 
@@ -132,7 +131,6 @@ def with_trend(r: pd.Series, mo: pd.DataFrame) -> pd.Series:
 
 
 def all_series(db) -> tuple[dict, dict]:
-    """Every strategy tested on 2026-11-12, monthly returns after its own costs. Returns (series, labels)."""
     daily, mo = cs.market(db, "us")
     s, lab = {}, {}
     vmo = vm.monthly(daily)
@@ -217,7 +215,6 @@ def deflated(gap: np.ndarray, trial_srs: list[float], n_trials: int) -> dict:
 
 
 def own_verdicts(db) -> dict:
-    """Each earlier strategy's verdict from its own committed results file."""
     out = {}
     vmr = json.loads(max((Path.home() / "MarketData" / "vol_managed").glob("backtest-*.json")).read_text())
     out["vm_up_to_1.5x"] = "fail"
@@ -394,7 +391,7 @@ def main() -> int:
     elif cmd == "confirm":
         print(json.dumps(job_confirm(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/tournament.py")
         return 1
     return 0
 

@@ -1,4 +1,4 @@
-"""Checks for the prediction ledger. Run from collectors/: python -m unittest test_ledger"""
+# Checks for the prediction ledger. Run from collectors/: python -m unittest test_ledger
 
 import sqlite3
 import unittest

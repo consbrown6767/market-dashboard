@@ -1,12 +1,11 @@
-"""Currency (FX) strategies from international monetary theory: carry, dollar carry, momentum, value (PPP), Taylor
-rule, real carry, crash-filtered and trend-filtered carry, per-currency trend, and a combination. Monthly, as
-overlays. Plan fixed before any result: docs/fx/PLAN.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       FRED spot rates (daily), interest rates, CPI, unemployment into macro_series
-  explore    the sandbox (1980-2005 only); results to ~/MarketData/fx/explore-<date>.json
-  holdout    opens the vault (2006-2026) for the finalists in docs/fx/FINALISTS.md (must be committed)
-"""
+# Currency (FX) strategies from international monetary theory: carry, dollar carry, momentum, value (PPP), Taylor
+# rule, real carry, crash-filtered and trend-filtered carry, per-currency trend, and a combination. Monthly, as
+# overlays. Plan fixed before any result: docs/fx/PLAN.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       FRED spot rates (daily), interest rates, CPI, unemployment into macro_series
+#   explore    the sandbox (1980-2005 only); results to ~/MarketData/fx/explore-<date>.json
+#   holdout    opens the vault (2006-2026) for the finalists in docs/fx/FINALISTS.md (must be committed)
 
 from __future__ import annotations
 
@@ -166,7 +165,7 @@ def rank_weights(sig: pd.DataFrame, avail: pd.DataFrame) -> pd.DataFrame:
 
 
 def returns(d: dict, W: pd.DataFrame, trade=TRADE_COST, roll=ROLL_COST) -> pd.Series:
-    """W row t = weights held over month t+1. Monthly overlay returns after costs, indexed by t+1."""
+    """Row t = weights held over month t+1."""
     W = W.dropna(how="all").fillna(0.0)
     rxn = d["rx"].shift(-1).reindex(W.index)
     gross = (W * rxn.fillna(0.0)).sum(axis=1)
@@ -177,7 +176,7 @@ def returns(d: dict, W: pd.DataFrame, trade=TRADE_COST, roll=ROLL_COST) -> pd.Se
 
 
 def infl(d: dict):
-    """12-month inflation known at t (CPI two months old)."""
+    """CPI two months old."""
     P, p = d["P"], d["p_us"]
     return P.shift(2) / P.shift(14) - 1, p.shift(2) / p.shift(14) - 1
 
@@ -387,7 +386,7 @@ def main() -> int:
     elif cmd == "holdout":
         print(json.dumps(job_holdout(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/fx_research.py")
         return 1
     return 0
 

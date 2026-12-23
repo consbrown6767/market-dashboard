@@ -1,4 +1,4 @@
-"""Tests for snapshot_polymarket.py, using fake responses."""
+# Tests for snapshot_polymarket.py, using fake responses.
 
 import json
 import tempfile

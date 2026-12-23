@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Combine raw model odds with market odds. This is the only place the two ever meet.
-
-Blending happens in log-odds, which behaves better than a plain average near 0% and 100%:
-    logit(blend) = w * logit(raw) + (1 - w) * logit(market), then rescaled to 100%
-
-w starts low because the market should be assumed better until the scorecard shows otherwise.
-
-Market odds need one extra step to line up with the model. Named people the model doesn't
-rate, and any "unlisted" gap, all go into the party's "field" bucket.
-"""
+# Combine raw model odds with market odds. This is the only place the two ever meet.
+#
+# Blending happens in log-odds, which behaves better than a plain average near 0% and 100%:
+#     logit(blend) = w * logit(raw) + (1 - w) * logit(market), then rescaled to 100%
+#
+# w starts low because the market should be assumed better until the scorecard shows otherwise.
+#
+# Market odds need one extra step to line up with the model. Named people the model doesn't
+# rate, and any "unlisted" gap, all go into the party's "field" bucket.
 
 from __future__ import annotations
 
@@ -38,7 +37,6 @@ def blend_odds(raw: dict, market: dict, weight: float = BLEND_WEIGHT) -> dict:
 
 
 def align_to_model(view: dict, market: str, modelled: set, parties: dict) -> dict:
-    """One venue's market on the model's list of names, summing to 100%."""
     aligned = {}
     side = {"nominee_d": "D", "nominee_r": "R"}.get(market)
 
@@ -72,7 +70,6 @@ def market_views() -> dict:
 
 
 def build_tables(raw: dict, views: dict, weight: float = BLEND_WEIGHT) -> dict:
-    """Rows of raw, venue, market and blended odds for each market."""
     parties = views["parties"]
     tables = {}
     for market in RAW_MARKETS:

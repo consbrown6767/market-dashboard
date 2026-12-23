@@ -1,44 +1,43 @@
-"""S&P 500 move-size model: every evening, a range for how big the next trading day's S&P 500 move will be.
-
-What it predicts: the next trading day's close-to-close % change of the S&P 500 index (SPX), as five
-quantiles (5%, 25%, 50%, 75%, 95%), i.e. a 90% range and a 50% range. Size, not direction: the middle
-is close to zero and the width is what matters. Scored in the prediction ledger (ledger.py).
-
-When: after today's close, from values fixed at today's close. The index doesn't print again until
-9:30 tomorrow, so that's when the ledger window opens. Futures trade overnight; the model ignores them.
-
-Inputs, all known when the prediction is made:
-  recent moves  today's, the last week's and the last month's realized variance (daily high/low range
-                plus the opening gap)
-  VIX           today's close (Cboe)
-  dealer gamma  SqueezeMetrics GEX from the trading day before (today's may not be out yet): whether
-                it's negative, and where it ranks in the past year
-  down day      how far the index fell today, if it fell
-  events        whether tomorrow has a scheduled Fed decision, CPI or jobs report
-
-Method (version 1, agreed with the owner before any testing): a HAR regression. The log of each day's
-realized variance is regressed on the last day, week and month of it, plus the other inputs, refit each
-evening on every past day since mid-2012 (when a year of dealer gamma exists). The fit gives tomorrow's
-typical move; the range comes from how big past surprises actually were (empirical quantiles of moves
-divided by their forecast), not a bell curve.
-
-Baselines logged beside every prediction (the simple guesses it must beat):
-  recent  the last 21 trading days' standard deviation, bell curve centred on 0
-  vix     VIX / sqrt(252) as the one-day standard deviation, bell curve centred on 0 (VIX at face value)
-
-Data kept in options.db:
-  index_daily    SPX daily OHLC (Yahoo ^GSPC, 1990 on) and VIX, VIX9D, VIX3M (Cboe, full history).
-                 source says where each row came from; 'yahoo-backup' marks a VIX close taken from
-                 Yahoo because Cboe hadn't posted it in time (Cboe's value replaces it later).
-  econ_calendar  scheduled Fed decisions (federalreserve.gov; unscheduled and cancelled meetings and
-                 notation votes left out, since nobody knew of them in advance) and CPI and jobs-report
-                 days (BLS, via shared/release_dates.json because BLS blocks scripts).
-
-Usage:
-  python spx_move.py             the job: refresh data, resolve finished predictions, predict the next day
-  python spx_move.py backtest    rerun the walk-forward backtest into the ledger (mode backtest)
-  python spx_move.py research    compare variants, GARCH and a machine-learning challenger (no writes)
-"""
+# S&P 500 move-size model: every evening, a range for how big the next trading day's S&P 500 move will be.
+#
+# What it predicts: the next trading day's close-to-close % change of the S&P 500 index (SPX), as five
+# quantiles (5%, 25%, 50%, 75%, 95%), i.e. a 90% range and a 50% range. Size, not direction: the middle
+# is close to zero and the width is what matters. Scored in the prediction ledger (ledger.py).
+#
+# When: after today's close, from values fixed at today's close. The index doesn't print again until
+# 9:30 tomorrow, so that's when the ledger window opens. Futures trade overnight; the model ignores them.
+#
+# Inputs, all known when the prediction is made:
+#   recent moves  today's, the last week's and the last month's realized variance (daily high/low range
+#                 plus the opening gap)
+#   VIX           today's close (Cboe)
+#   dealer gamma  SqueezeMetrics GEX from the trading day before (today's may not be out yet): whether
+#                 it's negative, and where it ranks in the past year
+#   down day      how far the index fell today, if it fell
+#   events        whether tomorrow has a scheduled Fed decision, CPI or jobs report
+#
+# Method (version 1, agreed with the owner before any testing): a HAR regression. The log of each day's
+# realized variance is regressed on the last day, week and month of it, plus the other inputs, refit each
+# evening on every past day since mid-2012 (when a year of dealer gamma exists). The fit gives tomorrow's
+# typical move; the range comes from how big past surprises actually were (empirical quantiles of moves
+# divided by their forecast), not a bell curve.
+#
+# Baselines logged beside every prediction (the simple guesses it must beat):
+#   recent  the last 21 trading days' standard deviation, bell curve centred on 0
+#   vix     VIX / sqrt(252) as the one-day standard deviation, bell curve centred on 0 (VIX at face value)
+#
+# Data kept in options.db:
+#   index_daily    SPX daily OHLC (Yahoo ^GSPC, 1990 on) and VIX, VIX9D, VIX3M (Cboe, full history).
+#                  source says where each row came from; 'yahoo-backup' marks a VIX close taken from
+#                  Yahoo because Cboe hadn't posted it in time (Cboe's value replaces it later).
+#   econ_calendar  scheduled Fed decisions (federalreserve.gov; unscheduled and cancelled meetings and
+#                  notation votes left out, since nobody knew of them in advance) and CPI and jobs-report
+#                  days (BLS, via shared/release_dates.json because BLS blocks scripts).
+#
+# Usage:
+#   python spx_move.py             the job: refresh data, resolve finished predictions, predict the next day
+#   python spx_move.py backtest    rerun the walk-forward backtest into the ledger (mode backtest)
+#   python spx_move.py research    compare variants, GARCH and a machine-learning challenger (no writes)
 
 from __future__ import annotations
 
@@ -98,7 +97,6 @@ def now_et() -> datetime:
 # ---------- data: Cboe VIX family, Yahoo S&P 500, Fed and BLS calendars
 
 def load_cboe(db, now: datetime) -> int:
-    """Full history of each Cboe index every run (a few hundred KB). Replaces any Yahoo backup rows."""
     total = 0
     for sym in CBOE_SYMBOLS:
         text = http_get(CBOE_URL.format(sym)).decode("utf-8")
@@ -129,7 +127,6 @@ def yahoo_bars(ticker: str, **kw) -> pd.DataFrame:
 
 
 def complete_bars(h: pd.DataFrame, now: datetime) -> pd.DataFrame:
-    """Drop today's bar until 16:15, so a half-finished day is never stored as a close."""
     today = now.date().isoformat()
     return h[(h.index < today) | ((h.index == today) & (now.time() >= time(16, 15)))]
 
@@ -145,7 +142,6 @@ def load_spx(db, now: datetime) -> int:
 
 
 def vix_backup(db, day: str, now: datetime) -> bool:
-    """Cboe hasn't posted today's VIX close in time: take Yahoo's, flagged, so the prediction can go out."""
     h = complete_bars(yahoo_bars("^VIX", period="5d"), now)
     if day not in h.index:
         return False
@@ -163,7 +159,6 @@ FED_HEADING = re.compile(r"^([A-Za-z]+)(?:/([A-Za-z]+))?\s+(\d{1,2})(?:\s*-\s*(?
 
 
 def _has_statement(h) -> bool:
-    """True if the history-page section under heading h links a policy statement (a decision was announced)."""
     for el in h.next_elements:
         if getattr(el, "name", None) == "h5":
             return False
@@ -173,8 +168,6 @@ def _has_statement(h) -> bool:
 
 
 def fed_meetings(html: str) -> dict[str, str]:
-    """Scheduled FOMC decision days (the last day of each meeting) on one federalreserve.gov page,
-    date -> detail. Works on the current calendar page and the yearly history pages."""
     from bs4 import BeautifulSoup
     soup, out = BeautifulSoup(html, "lxml"), {}
     for panel in soup.select("div.panel"):  # current page: one panel per year
@@ -201,7 +194,6 @@ def fed_meetings(html: str) -> dict[str, str]:
 
 
 def load_fed(db, now: datetime) -> int:
-    """History pages once per year missing, the current calendar page once a day."""
     stamp, n = now.isoformat(timespec="seconds"), 0
     have = {r[0] for r in db.execute("SELECT DISTINCT substr(date, 1, 4) FROM econ_calendar WHERE event='fomc'")}
     current = fed_meetings(http_get(FED_CURRENT).decode("utf-8"))
@@ -240,7 +232,6 @@ def load_bls(db, now: datetime) -> int:
 
 
 def calendar_runs_out(db) -> str | None:
-    """The CPI or jobs schedule ends within CALENDAR_WARN_DAYS: time to refresh release_dates.json."""
     soon = (now_et().date() + timedelta(days=CALENDAR_WARN_DAYS)).isoformat()
     ends = {e: db.execute("SELECT MAX(date) FROM econ_calendar WHERE event=?", (e,)).fetchone()[0] for e in ("cpi", "jobs", "fomc")}
     short = [f"{EVENT_NAMES[e]} dates end {d}" for e, d in ends.items() if not d or d < soon]
@@ -248,7 +239,6 @@ def calendar_runs_out(db) -> str | None:
 
 
 def spx_check(db) -> str | None:
-    """Yahoo's S&P closes against SqueezeMetrics' for the last 10 days both have."""
     rows = db.execute("""SELECT i.date, i.close, m.spx FROM index_daily i JOIN market_gamma m ON m.date = i.date
                          WHERE i.symbol = 'SPX' AND m.spx > 0 ORDER BY i.date DESC LIMIT 10""").fetchall()
     bad = [f"{d} {a:.2f} vs {b:.2f}" for d, a, b in rows if abs(a / b - 1) > 0.0005]
@@ -270,8 +260,6 @@ def load_inputs(db) -> dict[str, pd.DataFrame]:
 
 
 def build_frame(inp: dict[str, pd.DataFrame], next_day: str | None = None) -> pd.DataFrame:
-    """Inputs for each day D (known at D's close) and, where it has happened, D+1's outcome.
-    next_day is the trading day after the last row (for a live prediction); earlier rows use the next row."""
     f = inp["spx"].copy()
     prev = f.close.shift(1)
     f["ret"] = 100 * (f.close / prev - 1)
@@ -312,9 +300,6 @@ def build_frame(inp: dict[str, pd.DataFrame], next_day: str | None = None) -> pd
 # ---------- the model
 
 class Design:
-    """The regression's inputs for every day, built once. Training starts at `start` (a date) or at the
-    first day with every input; a variant can be told to start where v1 does, for a fair comparison."""
-
     def __init__(self, f: pd.DataFrame, cols: tuple[str, ...], start: str | None = None):
         self.cols, self.dates = cols, f.date.to_numpy()
         self.X = np.column_stack([np.ones(len(f))] + [f[c].to_numpy(float) for c in cols])
@@ -329,9 +314,6 @@ class Design:
 
 
 class Fit:
-    """One HAR fit on the days before position i (each with its next-day outcome known by i's close),
-    ready to forecast day i's next-day move."""
-
     def __init__(self, d: Design, i: int, min_train: int = MIN_TRAIN):
         train = d.trainable[:i]
         self.ready = bool(d.ok[i]) and train.sum() >= min_train
@@ -401,7 +383,6 @@ def resolve_due(db) -> list[str]:
 
 
 def predict_next(db, keys: dict, now: datetime) -> tuple[str, bool]:
-    """Log the prediction for the next trading day if it's due. Returns (note, problem)."""
     days = trading_days(keys, now.date() - timedelta(days=10), now.date() + timedelta(days=10))
     closed = [d for d, c in days.items() if c + timedelta(minutes=15) <= now]
     day = max(closed)
@@ -478,7 +459,6 @@ def job() -> int:
 # ---------- backtest and research
 
 def walk_forward(f: pd.DataFrame, cols: tuple[str, ...], start: str | None = None, only=None) -> dict[int, Fit]:
-    """A fresh fit for every day whose next-day outcome is known, each using only earlier days."""
     d, out = Design(f, cols, start), {}
     for i in (range(len(f)) if only is None else only):
         if np.isfinite(d.r[i]):
@@ -504,15 +484,12 @@ def backtest(db) -> str:
 
 
 def _pinball(q: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """Average pinball loss per day; q is (days, levels)."""
     lv = np.array(LEVELS)
     miss = y[:, None] - q
     return np.maximum(lv * miss, (lv - 1) * miss).mean(axis=1)
 
 
 def _garch(f: pd.DataFrame, test: list[int]) -> np.ndarray:
-    """GJR-GARCH(1,1), the standard volatility model from returns alone: refit monthly by maximum
-    likelihood on the same past days, ranges from its own past surprises."""
     from scipy.optimize import minimize
     from scipy.signal import lfilter
     r = f.ret.to_numpy(float)
@@ -546,8 +523,6 @@ def _garch(f: pd.DataFrame, test: list[int]) -> np.ndarray:
 
 
 def _boosted(f: pd.DataFrame, test: list[int], cols: tuple[str, ...]) -> np.ndarray:
-    """Machine-learning challenger: gradient-boosted trees fit straight to each quantile of tomorrow's
-    move, from the same inputs as v1. Refit monthly on the same past days."""
     from sklearn.ensemble import HistGradientBoostingRegressor
     X, y = f[list(cols)].to_numpy(float), f.r_next.to_numpy(float)
     ok = np.isfinite(X).all(axis=1) & np.isfinite(y)
@@ -568,7 +543,6 @@ def _gap(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
 
 
 def research(db) -> dict:
-    """Every variant on the same test days as v1. Prints a table and returns the numbers."""
     f = build_frame(load_inputs(db))
     v1 = walk_forward(f, SPEC[VERSION])
     test = sorted(v1)
@@ -657,7 +631,7 @@ def main() -> int:
         if len(sys.argv) > 2:
             Path(sys.argv[2]).write_text(json.dumps(out, indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage:\n  python spx_move.py             the job: refresh data, resolve finished predictions, predict the next day\n  python spx_move.py backtest    rerun the walk-forward backtest into the ledger (mode backtest)\n  python spx_move.py research    compare variants, GARCH and a machine-learning challenger (no writes)")
         return 2
     return 0
 

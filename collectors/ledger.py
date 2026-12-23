@@ -1,35 +1,34 @@
-"""The prediction ledger: every model writes its predictions here before the outcome is known, and
-they're all scored the same way. The Scorecard tab reads it.
-
-The rules, the same for every model:
-1. Written down first. A live prediction is stamped with the time it's logged, and log() refuses it
-   if its target window has already opened.
-2. Never edited. Live rows are only ever added. Each carries a hash of its contents and of the live
-   row before it, and each outcome a hash tied to its prediction, so verify() spots a changed or
-   deleted row. A fixed or retuned model gets a new version, scored on its own.
-3. Always next to a simple guess. Every prediction comes with one or more baselines made at the same
-   moment by simple rules, scored the same way. A model is only worth keeping if it beats them.
-4. Live and backtest kept apart. A backtest reruns a model on past days using only what was known at
-   the time. Backtests can be rerun (clear_backtest), so they aren't chained, and the two are never
-   mixed in a score.
-5. No verdict too early. Until MIN_RESOLVED predictions are resolved, the verdict is "too few", and
-   after that a model is only called better or worse when the gap is about twice its own noise
-   (measured allowing for streaks of good and bad days, which are common in markets).
-
-Two kinds of prediction:
-- probability: the chance something happens. forecast {"p": 0.62}, outcome 1 or 0. Scored by the
-  Brier score, (p - outcome)^2: lower is better, and always saying 50% scores 0.25.
-- quantiles: a range for a number. forecast {"q": {"0.05": -1.4, "0.5": 0.0, "0.95": 1.3}}, outcome
-  the number. Scored by the quantile (pinball) loss averaged over the levels given: lower is better.
-  Coverage says how often the outcome landed inside each central range (5-95% should catch about 90%).
-
-From a model's job:
-    db = connect(); ensure(db)
-    log(db, model="spx-move", version="1", mode="live", target="SPX close-to-close % change, 2026-11-10",
-        kind="quantiles", opens_at=..., resolves_at=..., forecast={...}, baselines={"recent": {...}}, inputs={...})
-    for p in due(db, "spx-move"):
-        resolve(db, p["id"], outcome, source="...")
-"""
+# The prediction ledger: every model writes its predictions here before the outcome is known, and
+# they're all scored the same way. The Scorecard tab reads it.
+#
+# The rules, the same for every model:
+# 1. Written down first. A live prediction is stamped with the time it's logged, and log() refuses it
+#    if its target window has already opened.
+# 2. Never edited. Live rows are only ever added. Each carries a hash of its contents and of the live
+#    row before it, and each outcome a hash tied to its prediction, so verify() spots a changed or
+#    deleted row. A fixed or retuned model gets a new version, scored on its own.
+# 3. Always next to a simple guess. Every prediction comes with one or more baselines made at the same
+#    moment by simple rules, scored the same way. A model is only worth keeping if it beats them.
+# 4. Live and backtest kept apart. A backtest reruns a model on past days using only what was known at
+#    the time. Backtests can be rerun (clear_backtest), so they aren't chained, and the two are never
+#    mixed in a score.
+# 5. No verdict too early. Until MIN_RESOLVED predictions are resolved, the verdict is "too few", and
+#    after that a model is only called better or worse when the gap is about twice its own noise
+#    (measured allowing for streaks of good and bad days, which are common in markets).
+#
+# Two kinds of prediction:
+# - probability: the chance something happens. forecast {"p": 0.62}, outcome 1 or 0. Scored by the
+#   Brier score, (p - outcome)^2: lower is better, and always saying 50% scores 0.25.
+# - quantiles: a range for a number. forecast {"q": {"0.05": -1.4, "0.5": 0.0, "0.95": 1.3}}, outcome
+#   the number. Scored by the quantile (pinball) loss averaged over the levels given: lower is better.
+#   Coverage says how often the outcome landed inside each central range (5-95% should catch about 90%).
+#
+# From a model's job:
+#     db = connect(); ensure(db)
+#     log(db, model="spx-move", version="1", mode="live", target="SPX close-to-close % change, 2026-11-10",
+#         kind="quantiles", opens_at=..., resolves_at=..., forecast={...}, baselines={"recent": {...}}, inputs={...})
+#     for p in due(db, "spx-move"):
+#         resolve(db, p["id"], outcome, source="...")
 
 from __future__ import annotations
 
@@ -117,8 +116,6 @@ def _check_forecast(kind: str, f: dict) -> None:
 def log(db: sqlite3.Connection, *, model: str, version: str, mode: str, target: str, kind: str,
         opens_at: datetime | str, resolves_at: datetime | str, forecast: dict, baselines: dict,
         inputs: dict | None = None, made_at: datetime | str | None = None) -> int | None:
-    """Add one prediction. Returns its id, or None if this model version already logged that target.
-    Live predictions are stamped now (made_at is not accepted); backtests must say when they were made."""
     if mode not in MODES or kind not in KINDS:
         raise ValueError(f"mode must be one of {MODES} and kind one of {KINDS}")
     if not baselines:
@@ -154,7 +151,6 @@ def log(db: sqlite3.Connection, *, model: str, version: str, mode: str, target: 
 
 
 def due(db: sqlite3.Connection, model: str, mode: str = "live") -> list[dict]:
-    """Predictions whose outcome should be known by now and hasn't been recorded."""
     now = _now()
     out = []
     for r in db.execute("""SELECT p.id, p.target, p.opens_at, p.resolves_at FROM predictions p
@@ -166,7 +162,6 @@ def due(db: sqlite3.Connection, model: str, mode: str = "live") -> list[dict]:
 
 
 def resolve(db: sqlite3.Connection, prediction_id: int, outcome: float, source: str) -> None:
-    """Record what actually happened. Once only, and for live predictions not before resolves_at."""
     p = db.execute("SELECT mode, kind, resolves_at, hash FROM predictions WHERE id = ?", (prediction_id,)).fetchone()
     if not p:
         raise ValueError(f"no prediction {prediction_id}")
@@ -187,7 +182,6 @@ def resolve(db: sqlite3.Connection, prediction_id: int, outcome: float, source: 
 
 
 def clear_backtest(db: sqlite3.Connection, model: str, version: str) -> int:
-    """Throw away one version's backtest before rerunning it. Live rows can't be removed this way."""
     ids = [r[0] for r in db.execute("SELECT id FROM predictions WHERE model=? AND version=? AND mode='backtest'",
                                     (model, str(version)))]
     db.executemany("DELETE FROM prediction_outcomes WHERE prediction_id = ?", [(i,) for i in ids])
@@ -215,7 +209,6 @@ def loss(kind: str, forecast: dict, outcome: float) -> float:
 
 
 def coverage(pairs: list[tuple[dict, float]]) -> dict[str, dict]:
-    """For each central range in the forecasts (5-95%, 25-75%...), how often the outcome landed inside."""
     out: dict[str, dict] = {}
     for f, y in pairs:
         q = {round(float(k), 4): v for k, v in f["q"].items()}
@@ -232,9 +225,6 @@ def coverage(pairs: list[tuple[dict, float]]) -> dict[str, dict]:
 
 
 def _streak_se(diffs: list[float], gap: float) -> float:
-    """Standard error of the mean gap, allowing for streaks (Newey-West, Bartlett weights). Errors on
-    consecutive days are related (a stormy week is stormy for every model), and treating them as
-    independent would make the noise look smaller than it is. Never below the plain standard error."""
     n = len(diffs)
     c = [d - gap for d in diffs]
     plain = sum(x * x for x in c) / (n - 1)
@@ -246,7 +236,6 @@ def _streak_se(diffs: list[float], gap: float) -> float:
 
 
 def compare(model_losses: list[float], base_losses: list[float]) -> dict:
-    """Paired comparison, prediction by prediction. Negative gap means the model's losses are lower."""
     n = len(model_losses)
     diffs = [m - b for m, b in zip(model_losses, base_losses)]
     mean_m, mean_b = sum(model_losses) / n, sum(base_losses) / n
@@ -265,7 +254,6 @@ def compare(model_losses: list[float], base_losses: list[float]) -> dict:
 
 
 def summary(db: sqlite3.Connection) -> list[dict]:
-    """One entry per model, version and mode: counts, scores and a verdict against each baseline."""
     groups: dict[tuple, dict] = {}
     for r in db.execute("""SELECT p.model, p.version, p.mode, p.kind, p.made_at, p.forecast, p.baselines, o.outcome
                            FROM predictions p LEFT JOIN prediction_outcomes o ON o.prediction_id = p.id ORDER BY p.id"""):
@@ -302,7 +290,6 @@ def summary(db: sqlite3.Connection) -> list[dict]:
 
 
 def recent(db: sqlite3.Connection, limit: int = 50) -> list[dict]:
-    """The latest predictions with their outcome and losses, newest first."""
     out = []
     for r in db.execute("""SELECT p.id, p.model, p.version, p.mode, p.target, p.kind, p.made_at, p.resolves_at,
                                   p.forecast, p.baselines, o.outcome, o.resolved_at
@@ -319,8 +306,7 @@ def recent(db: sqlite3.Connection, limit: int = 50) -> list[dict]:
 
 
 def verify(db: sqlite3.Connection) -> dict:
-    """Recompute the live chain. Catches a changed row, a removed row in the middle, or a changed
-    outcome. (Removing the very last rows only shows as a lower count.)"""
+    """Removing the very last rows only shows as a lower count."""
     problems, prev, n = [], None, 0
     for r in db.execute(f"SELECT id, {', '.join(PREDICTION_FIELDS)}, prev_hash, hash FROM predictions "
                         "WHERE mode = 'live' ORDER BY id"):

@@ -1,8 +1,7 @@
-"""Polymarket long-shot bias test. Plan fixed first: docs/polymarket-bias/PLAN.md.
-Reads the stored hourly snapshots; writes ~/MarketData/poly_bias/results-<date>.json. Research only.
-
-    poly_bias.py            # run the plan's tests once
-"""
+# Polymarket long-shot bias test. Plan fixed first: docs/polymarket-bias/PLAN.md.
+# Reads the stored hourly snapshots; writes ~/MarketData/poly_bias/results-<date>.json. Research only.
+#
+#     poly_bias.py            # run the plan's tests once
 
 from __future__ import annotations
 
@@ -54,7 +53,6 @@ def load() -> tuple[pd.DataFrame, dict]:
 
 
 def boot(d: pd.DataFrame, col: str, by_event: bool) -> dict:
-    """Mean of `col` with a 95% range from resampling whole events."""
     g = d.groupby("event_id")[col].agg(["sum", "count", "mean"])
     sums, ns, means = g["sum"].values, g["count"].values, g["mean"].values
     rng = np.random.default_rng(SEED)

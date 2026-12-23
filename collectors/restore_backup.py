@@ -1,12 +1,11 @@
-"""Rebuild a database from the backup files (options-core.db.gz + options-YYYY-MM.db.gz).
-
-Usage: python restore_backup.py OUTPUT_DB [BACKUP_DIR]
-  OUTPUT_DB    where to write the restored database (must not exist yet), e.g. ~/MarketData/options.db
-  BACKUP_DIR   default: the backups/ folder in iCloud (Vibe Coding/Market Dashboard/backups)
-
-The core file becomes the database (all schemas, views and small tables); each monthly file's rows
-are then added to it. The option-price backfill isn't in the backup: re-run backfill_alpaca.py after.
-"""
+# Rebuild a database from the backup files (options-core.db.gz + options-YYYY-MM.db.gz).
+#
+# Usage: python restore_backup.py OUTPUT_DB [BACKUP_DIR]
+#   OUTPUT_DB    where to write the restored database (must not exist yet), e.g. ~/MarketData/options.db
+#   BACKUP_DIR   default: the backups/ folder in iCloud (Vibe Coding/Market Dashboard/backups)
+#
+# The core file becomes the database (all schemas, views and small tables); each monthly file's rows
+# are then added to it. The option-price backfill isn't in the backup: re-run backfill_alpaca.py after.
 
 from __future__ import annotations
 
@@ -55,6 +54,6 @@ def restore(out: Path, backup_dir: Path) -> dict:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print(__doc__)
+        print("usage: python restore_backup.py OUTPUT_DB [BACKUP_DIR]")
         sys.exit(2)
     restore(Path(sys.argv[1]).expanduser(), Path(sys.argv[2]).expanduser() if len(sys.argv) > 2 else BACKUP_DIR)

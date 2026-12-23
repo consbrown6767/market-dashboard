@@ -1,32 +1,31 @@
-"""Headlines from ~80 news feeds (wires, major outlets, central banks, governments, shipping, topic
-searches), grouped into stories, for the News tab and for answering questions later.
-
-Every run (every 15 minutes, all week):
-  1. Read every direct RSS/Atom feed in shared/news_feeds.json, and half of the Google News
-     searches (alternating halves, so each search is read every 30 minutes; Google is the source
-     of Reuters, AP and Bloomberg headlines, which have no free feeds of their own).
-  2. Keep items published in the last MAX_AGE_HOURS. One row per distinct headline: the same
-     headline seen again (another feed, a later run) is not stored twice.
-  3. Tag each headline with topics (regular expressions in the feeds file plus the feed's own
-     category) and an alert flag (war, sanctions, default, ... unless it is clearly lifestyle).
-  4. Group headlines about the same event into a story: word overlap (Jaccard) of at least
-     SIMILARITY with a headline seen in the last STORY_WINDOW_HOURS, as World Monitor does.
-     A story's importance grows with the number of distinct outlets carrying it, weighted by
-     each outlet's rating, plus a bonus for alerts.
-  5. Rate each headline's outlet (shared/source_ratings.json: 0-100 from MBFC and Ad Fontes;
-     government sources are 'official', unknown outlets 'unrated') and give each story a trust
-     score: its best outlet's rating, plus confirmation by other rated outlets, minus hedged
-     wording ("reportedly", "sources say", a question mark ...) and denials. High >= 80,
-     Medium 60-79, Low < 60; 'Official' when only government sources carry it. This measures
-     how well sourced a story is, not whether it is true.
-
-Stores headline, outlet, link, time and a short summary only (no article text: size and copyright).
-Headlines are outside text: nothing here acts on them, and the dashboard escapes them.
-
-Tables: news_items, news_stories, news_fts (full-text search), news_feed_status. ~1-3 MB a day.
-Usage: python news_collector.py [all]    ("all" reads every Google search this run)
-       python news_collector.py rescore  (re-rate every stored headline and story, fetch nothing)
-"""
+# Headlines from ~80 news feeds (wires, major outlets, central banks, governments, shipping, topic
+# searches), grouped into stories, for the News tab and for answering questions later.
+#
+# Every run (every 15 minutes, all week):
+#   1. Read every direct RSS/Atom feed in shared/news_feeds.json, and half of the Google News
+#      searches (alternating halves, so each search is read every 30 minutes; Google is the source
+#      of Reuters, AP and Bloomberg headlines, which have no free feeds of their own).
+#   2. Keep items published in the last MAX_AGE_HOURS. One row per distinct headline: the same
+#      headline seen again (another feed, a later run) is not stored twice.
+#   3. Tag each headline with topics (regular expressions in the feeds file plus the feed's own
+#      category) and an alert flag (war, sanctions, default, ... unless it is clearly lifestyle).
+#   4. Group headlines about the same event into a story: word overlap (Jaccard) of at least
+#      SIMILARITY with a headline seen in the last STORY_WINDOW_HOURS, as World Monitor does.
+#      A story's importance grows with the number of distinct outlets carrying it, weighted by
+#      each outlet's rating, plus a bonus for alerts.
+#   5. Rate each headline's outlet (shared/source_ratings.json: 0-100 from MBFC and Ad Fontes;
+#      government sources are 'official', unknown outlets 'unrated') and give each story a trust
+#      score: its best outlet's rating, plus confirmation by other rated outlets, minus hedged
+#      wording ("reportedly", "sources say", a question mark ...) and denials. High >= 80,
+#      Medium 60-79, Low < 60; 'Official' when only government sources carry it. This measures
+#      how well sourced a story is, not whether it is true.
+#
+# Stores headline, outlet, link, time and a short summary only (no article text: size and copyright).
+# Headlines are outside text: nothing here acts on them, and the dashboard escapes them.
+#
+# Tables: news_items, news_stories, news_fts (full-text search), news_feed_status. ~1-3 MB a day.
+# Usage: python news_collector.py [all]    ("all" reads every Google search this run)
+#        python news_collector.py rescore  (re-rate every stored headline and story, fetch nothing)
 
 from __future__ import annotations
 
@@ -119,8 +118,6 @@ def load_ratings() -> dict:
 
 
 def rate_source(ratings: dict, *names: str) -> tuple[str | None, float | None]:
-    """(outlet, rating) for a headline: ('official', None) for government sources, (None, unrated) if unknown.
-    Tries each name (the publisher, then the feed) by exact alias, then by the longest alias it starts with."""
     for raw in names:
         name = (raw or "").strip().lower()
         if not name:
@@ -135,7 +132,6 @@ def rate_source(ratings: dict, *names: str) -> tuple[str | None, float | None]:
 
 
 def score_story(rows: list) -> tuple[float | None, str, str, float | None, float]:
-    """rows: (title, source, outlet, rating) per headline. Returns trust, label, why, best rating, importance weight."""
     by_outlet: dict[str, float | None] = {}
     for title, source, outlet, rating in rows:
         key = outlet or f"unrated:{(source or '').lower()}"
@@ -199,7 +195,6 @@ def ensure_columns(db) -> None:
 
 
 def rescore(db) -> int:
-    """Re-rate every stored headline and story from the current ratings file. Fetches nothing."""
     ratings = load_ratings()
     feeds = {r[0]: r[1] for r in db.execute("SELECT id, feed FROM news_items")}
     for iid, source in db.execute("SELECT id, source FROM news_items").fetchall():
@@ -258,7 +253,6 @@ def local(tag: str) -> str:
 
 
 def parse_feed(raw: bytes) -> list[dict]:
-    """RSS 2.0, RSS 1.0 (RDF) and Atom. Returns title, link, summary, published, publisher."""
     try:
         root = ElementTree.fromstring(raw)
     except ElementTree.ParseError:
@@ -300,7 +294,6 @@ def jaccard(a: frozenset, b: frozenset) -> float:
 
 
 def split_publisher(title: str, publisher: str | None, is_gnews: bool) -> tuple[str, str | None]:
-    """Google News titles end with ' - Outlet'; take it off and use it as the outlet."""
     if is_gnews and " - " in title:
         head, tail = title.rsplit(" - ", 1)
         if len(tail) <= 60:

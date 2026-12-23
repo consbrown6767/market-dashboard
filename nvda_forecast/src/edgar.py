@@ -1,11 +1,10 @@
-"""SEC EDGAR access: company facts (XBRL) for a few companies, cached to disk.
-
-The SEC asks every automated client to name a contact in its User-Agent. That contact is read from
-the environment variable SEC_USER_AGENT or from ~/.config/market-dashboard/sec.env (a line
-SEC_USER_AGENT="Name email"). It is never stored in this repository.
-
-    python -m src.edgar fetch            # download (or refresh) every company in COMPANIES
-"""
+# SEC EDGAR access: company facts (XBRL) for a few companies, cached to disk.
+#
+# The SEC asks every automated client to name a contact in its User-Agent. That contact is read from
+# the environment variable SEC_USER_AGENT or from ~/.config/market-dashboard/sec.env (a line
+# SEC_USER_AGENT="Name email"). It is never stored in this repository.
+#
+#     python -m src.edgar fetch            # download (or refresh) every company in COMPANIES
 
 from __future__ import annotations
 
@@ -61,7 +60,6 @@ def ciks() -> dict[str, int]:
 
 
 def fetch(tickers: list[str] = COMPANIES) -> dict[str, str]:
-    """Download company facts for each ticker. Returns {ticker: status}."""
     RAW.mkdir(parents=True, exist_ok=True)
     known, out = ciks(), {}
     for t in tickers:
@@ -88,6 +86,6 @@ def load(ticker: str) -> dict:
 
 if __name__ == "__main__":
     if sys.argv[1:] != ["fetch"]:
-        raise SystemExit(__doc__)
+        raise SystemExit("usage: see the comment at the top of nvda_forecast/src/edgar.py")
     for k, v in fetch().items():
         print(f"{k:6s} {v}")

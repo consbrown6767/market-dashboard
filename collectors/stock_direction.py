@@ -1,21 +1,20 @@
-"""Stock direction model: each week, the chance each S&P 100 stock beats SPY over the next week.
-
-The plan, fixed before any result was seen: docs/stock-direction/PLAN.md. Read it first; this file
-only carries it out. Changing an input, a rule or a period is a new version, not an edit.
-
-Usage (python stock_direction.py ...):
-  data            cash dividends (Alpaca) and the 3-month T-bill rate (FRED DTB3) into the DB
-  iv [SYM ...]    daily implied-volatility measures from option_bars_daily (default: all S&P 100)
-  explore         building period only: each input's record and the learned weights (the answer key)
-  tune            building period only: try the planned variants, learn 2024/score 2025 and back
-  backtest --final   the one run on the test period (v1, and v2 from tuning); logs it to the ledger
-  live            weekday evenings: resolve due predictions; on a week's last trading day, predict next week
-  live --dry-run [YYYY-MM-DD]   show what it would predict for that day; downloads and logs nothing
-  fresh --universe sp400   stage 3: the fixed versions on the 400 other S&P 500 stocks, tested once
-  earnings [SYMBOLS]   earnings dates and surprises from Yahoo
-  signals         stage 4: the five extra signals (and all research signals together), tested once
-  (any command takes --universe sp100|sp400; default sp100)
-"""
+# Stock direction model: each week, the chance each S&P 100 stock beats SPY over the next week.
+#
+# The plan, fixed before any result was seen: docs/stock-direction/PLAN.md. Read it first; this file
+# only carries it out. Changing an input, a rule or a period is a new version, not an edit.
+#
+# Usage (python stock_direction.py ...):
+#   data            cash dividends (Alpaca) and the 3-month T-bill rate (FRED DTB3) into the DB
+#   iv [SYM ...]    daily implied-volatility measures from option_bars_daily (default: all S&P 100)
+#   explore         building period only: each input's record and the learned weights (the answer key)
+#   tune            building period only: try the planned variants, learn 2024/score 2025 and back
+#   backtest --final   the one run on the test period (v1, and v2 from tuning); logs it to the ledger
+#   live            weekday evenings: resolve due predictions; on a week's last trading day, predict next week
+#   live --dry-run [YYYY-MM-DD]   show what it would predict for that day; downloads and logs nothing
+#   fresh --universe sp400   stage 3: the fixed versions on the 400 other S&P 500 stocks, tested once
+#   earnings [SYMBOLS]   earnings dates and surprises from Yahoo
+#   signals         stage 4: the five extra signals (and all research signals together), tested once
+#   (any command takes --universe sp100|sp400; default sp100)
 
 from __future__ import annotations
 
@@ -82,7 +81,6 @@ CREATE TABLE IF NOT EXISTS direction_iv_daily (
 
 
 def sp100() -> dict:
-    """The stock list in use (S&P 100 unless --universe says otherwise), with each stock's sector."""
     return json.loads(UNIVERSES[_universe].read_text())
 
 
@@ -121,8 +119,7 @@ _EEP = None
 
 
 def _crr_put_both(sk, v, rt, steps):
-    """American and European put on the same tree (K = 1, T = 1), vectorized over grid points. Taking
-    the difference on one tree cancels most of the tree's own error."""
+    """Both on one tree, so most of the tree's error cancels."""
     dt = 1.0 / steps
     u = np.exp(v * np.sqrt(dt))[:, None]
     d = 1 / u
@@ -140,7 +137,6 @@ def _crr_put_both(sk, v, rt, steps):
 
 
 def eep_grid():
-    """Early-exercise premium per unit of strike on the grid, cached in RESULTS_DIR."""
     global _EEP
     if _EEP is not None:
         return _EEP
@@ -183,9 +179,6 @@ def american_put(S, K, T, r, sig):
 
 
 def implied_vol(price, S, K, T, r, is_call, iters=45):
-    """Bisection, all options at once. NaN when the price can't be matched between IV_MIN and IV_MAX, or
-    when it's no more than the lowest-volatility price (a deep in-the-money put worth only its exercise
-    value says nothing about volatility)."""
     price, S, K, T, r = (np.asarray(x, dtype=float) for x in (price, S, K, T, r))
     is_call = np.asarray(is_call, dtype=bool)
 
@@ -259,7 +252,6 @@ def _vw(iv, vol):
 
 
 def daily_measures(opts: pd.DataFrame) -> list[dict]:
-    """opts: one underlying's options for one day, already priced (iv), trades filter applied."""
     out = {}
     m = opts["moneyness"]
     calls, puts = opts[opts["type"] == "call"], opts[opts["type"] == "put"]
@@ -287,7 +279,6 @@ def daily_measures(opts: pd.DataFrame) -> list[dict]:
 
 
 def compute_iv(db, symbol: str, rates: pd.Series, divs: pd.DataFrame, since: str = "0000") -> int:
-    """Recompute one stock's daily measures from `since` (a date) on; earlier rows are left as they are."""
     q = f"""SELECT o.date, o.expiration, o.type, o.strike, o.vwap AS price, o.volume, o.trades, s.vwap AS stock
             FROM option_bars_daily o JOIN stock_bars_daily s ON s.symbol = o.underlying AND s.date = o.date
             WHERE o.underlying = ? AND o.date >= ? AND o.vwap > 0 AND o.trades >= 1 AND s.vwap > 0
@@ -356,13 +347,11 @@ def _trading_days(db) -> list[date]:
 
 
 def _block(d: date) -> date:
-    """Weeks run Wednesday to Tuesday; a block is named by its Wednesday."""
+    """Weeks run Wednesday to Tuesday, named by the Wednesday."""
     return d - timedelta(days=(d.weekday() - 2) % 7)
 
 
 def _total_return_index(db, symbols: list[str]) -> pd.DataFrame:
-    """Total-return index per symbol per day: split-adjusted close, with each cash dividend reinvested on
-    its ex-date (dividend amounts put in today's share terms too)."""
     px = pd.read_sql(f"SELECT symbol, date, close, split_factor FROM stock_bars_split_adj WHERE symbol IN "
                      f"({','.join('?' * len(symbols))})", db, params=symbols)
     dv = pd.read_sql("SELECT symbol, ex_date AS date, amount FROM dividends", db)
@@ -376,7 +365,6 @@ def _total_return_index(db, symbols: list[str]) -> pd.DataFrame:
 
 
 def _trimmed(x: np.ndarray) -> float:
-    """Average without the outliers: drop the highest and the lowest day (with 3 days, the middle one)."""
     x = np.sort(x)
     return float(x[1:-1].mean()) if len(x) >= 3 else float(x.mean())
 
@@ -385,9 +373,6 @@ WEEK_STATS = ("median", "mean", "trimmed", "mix2", "mix3")
 
 
 def week_value(g, how: str) -> pd.Series:
-    """One number per stock-week from its daily values. median: the middle day. mean: the average.
-    trimmed: the average without the highest and lowest day. mix2: half median, half mean.
-    mix3: a third each of median, mean and trimmed (the owner's suggestions, 2026-11-11)."""
     if how == "median":
         return g.median()
     if how == "mean":
@@ -405,9 +390,6 @@ def week_value(g, how: str) -> pd.Series:
 def build_panel(db, min_trades: int = MIN_TRADES, tuesday_only: bool = False, skew_col: str = "skew",
                 week_stat: str = "median", future_days: list[date] | None = None,
                 keep_unresolved: bool = False) -> pd.DataFrame:
-    """One row per (prediction week, stock): raw inputs, excess return over the outcome window, outcome.
-    Live use: future_days (from the exchange calendar) lets the current week get its window dates, and
-    keep_unresolved keeps rows whose outcome isn't known yet (y is then missing)."""
     u = sp100()
     stocks = list(u["stocks"])
     sector = {s: u["sector_etf"][g] for s, g in u["stocks"].items()}
@@ -489,8 +471,7 @@ PANEL_KEYS = ("min_trades", "week_stat", "skew_col", "tuesday_only")
 
 
 def _reaction_day(ts: pd.Timestamp, days: list[date]) -> date | None:
-    """The first trading day whose close reflects a report: the same day if it came before or during
-    trading, the next trading day if after the close."""
+    """Same day if reported before the close, else the next trading day."""
     d = ts.date()
     after_close = ts.hour >= 16
     for x in days:
@@ -500,8 +481,6 @@ def _reaction_day(ts: pd.Timestamp, days: list[date]) -> date | None:
 
 
 def add_extra_signals(db, p: pd.DataFrame) -> pd.DataFrame:
-    """Stage 4 signals (PLAN.md): os, earn, pead, rvi, max. All from data through the prediction day,
-    except earn, which uses the report dates inside the window (scheduled in advance)."""
     p = p.copy()
     stocks = sorted(p["stock"].unique())
     days = _trading_days(db)
@@ -551,7 +530,6 @@ def add_extra_signals(db, p: pd.DataFrame) -> pd.DataFrame:
 
 
 def job_earnings(db, symbols: list[str]) -> tuple[str, int, str]:
-    """Earnings dates and surprises from Yahoo (about 6 years back plus the next scheduled report)."""
     import time
     import truststore
     truststore.inject_into_ssl()
@@ -586,8 +564,6 @@ EXTRA = {"os": -1, "earn": 1, "pead": 1, "rvi": -1, "max": -1}   # stage 4 signa
 
 
 def add_ranks(p: pd.DataFrame, wobble: bool = False, rel_dir: int = 1, inputs=INPUTS) -> pd.DataFrame:
-    """Within each week, among stocks with every input: ranks from 0 to 1, turned so 1 = more likely to beat.
-    The same stock-weeks are kept whichever inputs are used, so versions are compared on the same rows."""
     p = p.copy()
     if wobble:
         # The owner's "normal wobble": each change against the same stock's past 26 weekly changes.
@@ -673,7 +649,6 @@ def compare_weeks(p: pd.DataFrame, model: str, base: str) -> dict:
 
 
 def input_records(p: pd.DataFrame) -> dict:
-    """Each input alone: average weekly rank correlation with the excess return, and its t-statistic."""
     out = {}
     for col in ("r_gap", "r_skew", "r_change", "r_rel_week", "score"):
         ics = p.groupby("block").apply(lambda g: g[col].corr(g["excess"].rank(), method="spearman"), include_groups=False)
@@ -754,7 +729,6 @@ def _model_col(cfg: dict) -> str:
 
 
 def fold_scores(p: pd.DataFrame, cfg: dict) -> dict:
-    """Per fold: weekly Brier gap of the model against the base rate, both learned on the other year."""
     a, b = _folds(p)
     out = {}
     for name, learn, score in (("learn24_score25", a, b), ("learn25_score24", b, a)):
@@ -767,8 +741,6 @@ def fold_scores(p: pd.DataFrame, cfg: dict) -> dict:
 
 
 def paired(a: pd.DataFrame, b: pd.DataFrame) -> dict:
-    """a against b on the stock-weeks both have (each: block, stock, loss): weekly average of a's loss
-    minus b's, judged with the ledger's compare. Negative gap = a better."""
     from ledger import compare
     m = a.merge(b, on=["block", "stock"], suffixes=("_a", "_b"))
     wk = m.groupby("block")[["loss_a", "loss_b"]].mean()
@@ -789,7 +761,6 @@ TUNING_DIMENSIONS = {
 
 
 def _vs_v1(cand: dict, v1: dict) -> dict:
-    """Candidate against v1 in each fold, week by week (negative gap = candidate better)."""
     return {f: paired(cand[f]["rows"], v1[f]["rows"]) for f in v1}
 
 
@@ -860,7 +831,6 @@ def run_on_test(db, cfg: dict, cache: dict) -> tuple[pd.DataFrame, dict, dict]:
 
 
 def backtest_final(db) -> dict:
-    """The one run on the sealed test period: v1 (E and L, as planned) and v2 from the tuning file."""
     commit, dirty = _git_state()
     if dirty:
         raise SystemExit("commit the code and plan first: the final run records the commit it ran from")
@@ -913,7 +883,6 @@ STAGE3_VERSIONS = {"1": {}, "1-learned": {"weights": "L"}, "3-skew": {"inputs": 
 
 
 def run_versions(db, versions: dict, tag: str) -> dict:
-    """Each version: fitted on 2024-25, the two-year check, each input's record, and one run on 2026."""
     commit, dirty = _git_state()
     if dirty:
         raise SystemExit("commit the code and plan first: the run records the commit it ran from")
@@ -956,14 +925,12 @@ def _records(p: pd.DataFrame, cols: list[str]) -> dict:
 
 
 def fresh_test(db) -> dict:
-    """Stage 3 (PLAN.md): the fixed versions on stocks never looked at. Run with --universe sp400."""
     if _universe == "sp100":
         raise SystemExit("the fresh test is for stocks not yet looked at: use --universe sp400")
     return run_versions(db, STAGE3_VERSIONS, "fresh")
 
 
 def log_backtest(db, runs: list[tuple[str, pd.DataFrame, str]]) -> int:
-    """Test-period predictions into the ledger as backtests: (version, predictions, column) each."""
     import ledger
     ledger.ensure(db)
     n = 0
@@ -999,7 +966,6 @@ def _calendar(keys, start: date, end: date) -> list[date]:
 
 
 def refresh_data(db, keys, symbols: list[str], options: bool) -> str:
-    """Stock bars for the given symbols, plus their option bars when `options` is set."""
     import backfill_alpaca as bf
     db.executescript(bf.SCHEMA)
     notes = []
@@ -1038,8 +1004,6 @@ def resolve_due(db) -> int:
 
 
 def live_versions() -> list[dict]:
-    """Versions that run live, from shared/stock_direction_live.json:
-    [{"version": ..., "cfg": {...}, "universe": "sp100" or "sp400"}]."""
     if not LIVE_PATH.exists():
         return []
     out = []
@@ -1054,8 +1018,6 @@ def live_versions() -> list[dict]:
 
 
 def predictions_for(db, cfg: dict, day: date, future: list[date]) -> pd.DataFrame:
-    """Next week's probabilities for every stock with all inputs, made from data through `day`,
-    with the model fitted on the building period only (frozen, as tested)."""
     p = ranked(db, cfg, future_days=future, keep_unresolved=True)
     build, _ = split(p.dropna(subset=["y"]))
     models = fit(build, cfg["inputs"])
@@ -1064,7 +1026,6 @@ def predictions_for(db, cfg: dict, day: date, future: list[date]) -> pd.DataFram
 
 
 def predictions_for_universe(db, v: dict, day: date, future: list[date]) -> pd.DataFrame:
-    """predictions_for on the version's own stock list (fitted on that list's building weeks, as in its backtest)."""
     global _universe
     saved, _universe = _universe, v["universe"]
     try:
@@ -1074,10 +1035,6 @@ def predictions_for_universe(db, v: dict, day: date, future: list[date]) -> pd.D
 
 
 def job_live(db, as_of: date | None = None, dry: bool = False) -> tuple[str, int, str]:
-    """Weekday evenings: resolve predictions whose window has closed; on the last trading day of a
-    Wednesday-Tuesday week, refresh the data and predict next week for each live version.
-    dry: work out the predictions for `as_of` (a past day is fine) and print them; nothing is
-    downloaded or logged."""
     import ledger
     ledger.ensure(db)
     versions = live_versions()
@@ -1214,7 +1171,7 @@ def main() -> int:
     elif cmd == "backtest" and "--final" in args:
         print(json.dumps(backtest_final(db), indent=2, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/stock_direction.py")
         return 2
     return 0
 

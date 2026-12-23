@@ -1,12 +1,11 @@
-"""Global government bond strategies (8 versions) as hedged overlays: carry (term spread), value (real yield),
-momentum, trend, combination, global duration timing, yield level, Taylor rule. Plan fixed before any result:
-docs/bonds/PLAN.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       FRED 10-year yields (IRLTLT01xxM156N) into macro_series
-  explore    sandbox 1980-2005 only; results to ~/MarketData/bonds/explore-<date>.json
-  holdout    vault 2006-2026 for docs/bonds/FINALISTS.md (must be committed)
-"""
+# Global government bond strategies (8 versions) as hedged overlays: carry (term spread), value (real yield),
+# momentum, trend, combination, global duration timing, yield level, Taylor rule. Plan fixed before any result:
+# docs/bonds/PLAN.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       FRED 10-year yields (IRLTLT01xxM156N) into macro_series
+#   explore    sandbox 1980-2005 only; results to ~/MarketData/bonds/explore-<date>.json
+#   holdout    vault 2006-2026 for docs/bonds/FINALISTS.md (must be committed)
 
 from __future__ import annotations
 
@@ -58,7 +57,6 @@ def _vault_may_open() -> None:
 
 
 def par_bond_return(y0: pd.DataFrame | pd.Series, y1, years: float = 10.0):
-    """Bought at par at yield y0 (decimal, coupon = y0, semiannual), priced a month later at y1, plus a month of coupon."""
     n = 2 * (years - 1 / 12)
     c, h = y0, y1 / 2
     price = (c / 2) * (1 - (1 + h) ** -n) / h + (1 + h) ** -n
@@ -88,7 +86,7 @@ def panel(db, vault: bool = False) -> dict:
 
 
 def returns(d: dict, W: pd.DataFrame, trade=TRADE, roll=ROLL) -> pd.Series:
-    """W row t (decided at the end of t) is scored on month t+2's return (the one-month gap). Indexed by t+2."""
+    """Row t is scored on month t+2's return (one-month gap)."""
     W = W.dropna(how="all").fillna(0.0)
     nxt = d["bx"].shift(-2).reindex(W.index)
     gross = (W * nxt.fillna(0.0)).sum(axis=1)
@@ -167,7 +165,6 @@ VERSIONS = {"B1_carry_term_spread": w_carry, "B2_value_real_yield": w_value, "B3
 
 
 def smoothing_k(db, d) -> dict:
-    """US bond excess returns from month-end daily yields (DGS10) vs from monthly averages, sandbox years."""
     dg = pd.read_sql("SELECT date, value FROM rates_daily WHERE series='DGS10' ORDER BY date", db, index_col="date")["value"]
     dg.index = pd.to_datetime(dg.index)
     me = dg.groupby(dg.index.to_period("M")).last().reindex(d["Y"].index)
@@ -274,7 +271,7 @@ def main() -> int:
     elif cmd == "holdout":
         print(json.dumps(job_holdout(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/bonds.py")
         return 1
     return 0
 

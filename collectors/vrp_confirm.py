@@ -1,11 +1,10 @@
-"""Options fear premium (VRP, exploration finalist 4b): confirmation tests on S&P 500 declines, four fresh markets
-and time periods. Plan fixed before any test was run: docs/exploration/VRP_CONFIRM_PLAN.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       fear indexes and markets into index_daily: VXN, VXD, NDX, DJI, RUT (Yahoo), RVX (Cboe),
-             V2TX (STOXX), QQQ_ADJ, DIA_ADJ, IWM_ADJ (Yahoo, dividend-adjusted)
-  backtest   run the plan; results to ~/MarketData/exploration/vrp-confirm-<date>.json
-"""
+# Options fear premium (VRP, exploration finalist 4b): confirmation tests on S&P 500 declines, four fresh markets
+# and time periods. Plan fixed before any test was run: docs/exploration/VRP_CONFIRM_PLAN.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       fear indexes and markets into index_daily: VXN, VXD, NDX, DJI, RUT (Yahoo), RVX (Cboe),
+#              V2TX (STOXX), QQQ_ADJ, DIA_ADJ, IWM_ADJ (Yahoo, dividend-adjusted)
+#   backtest   run the plan; results to ~/MarketData/exploration/vrp-confirm-<date>.json
 
 from __future__ import annotations
 
@@ -64,8 +63,7 @@ def job_data(db) -> tuple[str, int, str]:
 # ---------------------------------------------------------------- the rule
 
 def weights(fear: pd.Series, idx_ret: pd.Series, ex_m: pd.Series, gamma=GAMMA, cap=CAP, window: int | None = None) -> pd.Series:
-    """Monthly weights keyed by the month they're held. fear: daily fear index; idx_ret: daily returns of the
-    market (for realized variance); ex_m: the held market's monthly excess returns."""
+    """Keyed by the month the weight is held."""
     lr = np.log1p(idx_ret.dropna())
     rv = (lr ** 2).groupby(lr.index.to_period("M")).sum()
     fe = fear.dropna().groupby(fear.dropna().index.to_period("M")).last()
@@ -89,7 +87,6 @@ def weights(fear: pd.Series, idx_ret: pd.Series, ex_m: pd.Series, gamma=GAMMA, c
 
 
 def daily_path(w: pd.Series, R: pd.Series, rf: pd.Series) -> pd.Series:
-    """Daily returns: the month's weight applied to each day; cost on the first day of a month when it changes."""
     R = R.dropna()
     per = R.index.to_period("M")
     wd = pd.Series(w.reindex(per).values, index=R.index)
@@ -115,7 +112,6 @@ def rf_daily(db) -> pd.Series:
 # ---------------------------------------------------------------- tests
 
 def declines(level: pd.Series, start: pd.Timestamp) -> list[dict]:
-    """Peak -> lowest close before the old peak is regained, at least DECLINE down."""
     out, peak_t, peak = [], level.index[0], level.iloc[0]
     trough_t, trough = peak_t, peak
     for t, x in level.items():
@@ -243,7 +239,7 @@ def main() -> int:
     elif cmd == "backtest":
         print(json.dumps(job_backtest(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/vrp_confirm.py")
         return 1
     return 0
 

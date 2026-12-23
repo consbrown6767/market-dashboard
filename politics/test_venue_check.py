@@ -1,4 +1,4 @@
-"""Tests for venue_check.py on made-up prices with known behavior."""
+# Tests for venue_check.py on made-up prices with known behavior.
 
 import unittest
 

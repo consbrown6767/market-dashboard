@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Save one snapshot of Kalshi's 2028 presidential markets. Meant to run hourly.
-
-Kalshi's public API needs no key. Past hourly and daily prices are available through
-backfill_history.py, so missed hours can be recovered. Each run is all-or-nothing: if any event
-fails or looks wrong, nothing is saved for that hour and the run exits with an error.
-
-Files, kept outside iCloud because background jobs and sync don't mix well:
-  ~/MarketData/politics/kalshi/snapshots-YYYY-MM.jsonl   append-only, one line per market
-  ~/MarketData/politics/kalshi/last_run.json             result of the latest run
-
-Usage: python3 collect_kalshi.py            take a snapshot
-       python3 collect_kalshi.py status     show the latest run
-"""
+# Save one snapshot of Kalshi's 2028 presidential markets. Meant to run hourly.
+#
+# Kalshi's public API needs no key. Past hourly and daily prices are available through
+# backfill_history.py, so missed hours can be recovered. Each run is all-or-nothing: if any event
+# fails or looks wrong, nothing is saved for that hour and the run exits with an error.
+#
+# Files, kept outside iCloud because background jobs and sync don't mix well:
+#   ~/MarketData/politics/kalshi/snapshots-YYYY-MM.jsonl   append-only, one line per market
+#   ~/MarketData/politics/kalshi/last_run.json             result of the latest run
+#
+# Usage: python3 collect_kalshi.py            take a snapshot
+#        python3 collect_kalshi.py status     show the latest run
 
 from __future__ import annotations
 
@@ -62,8 +61,6 @@ def optional_number(market: dict, field: str) -> float | None:
 
 
 def parse_event(data: dict, ticker: str, fetched_at: str) -> list[dict]:
-    """Turn Kalshi's response into snapshot rows. Missing price fields raise an error,
-    so a change to Kalshi's API stops the run instead of saving bad data."""
     markets = data["event"].get("markets") or data.get("markets") or []
     rows = [{
         "fetched_at": fetched_at,

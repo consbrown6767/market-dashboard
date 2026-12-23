@@ -1,27 +1,26 @@
-"""Daily update: a 10 am phone notification answering "what matters this morning?"
-
-Runs every day at 10:00 (launchd, see install.sh) on the same ntfy channel as the watchdog's alerts.
-Plain rules, no LLM. Every move is shown next to a normal day's move (average size of the last 20
-daily moves), and the headline (the notification's title) is the 2-3 moves that are biggest
-relative to their normal; under 1.5x normal counts as a quiet morning.
-
-Trading days:
-  markets   SPY and the Mag 7 (average, best, worst, plus any name moving 2.5x its own normal):
-            live price from Alpaca IEX vs the previous official close (Alpaca SIP daily bars).
-            S&P 500 futures (ES) overnight: yesterday's 4 pm to today's 9:30 am, from Yahoo 30-min bars.
-            WTI (CL), Brent (BZ), 10-year yield (^TNX, in basis points), VIX (^VIX, in points):
-            Yahoo, the only free source for these; today's price vs the previous settle/close.
-            Futures are always compared within one contract (see front_contract): Yahoo's continuous
-            series jumps when a contract expires, which once showed Brent -10.8% on a -7.5% day.
-  new bets  the 3 biggest open-interest increases overnight across the watchlist (official OCC data)
-  events    the 3 biggest 24h odds moves on liquid Polymarket markets (same rules as the Events tab)
-  system    one line; problems go to the top
-Weekends and market holidays: system line and events only.
-
-Usage: briefing.py          build and send
-       briefing.py dry      print it, send nothing
-       FORCE=1 ...          treat now as a trading day (for testing after hours)
-"""
+# Daily update: a 10 am phone notification answering "what matters this morning?"
+#
+# Runs every day at 10:00 (launchd, see install.sh) on the same ntfy channel as the watchdog's alerts.
+# Plain rules, no LLM. Every move is shown next to a normal day's move (average size of the last 20
+# daily moves), and the headline (the notification's title) is the 2-3 moves that are biggest
+# relative to their normal; under 1.5x normal counts as a quiet morning.
+#
+# Trading days:
+#   markets   SPY and the Mag 7 (average, best, worst, plus any name moving 2.5x its own normal):
+#             live price from Alpaca IEX vs the previous official close (Alpaca SIP daily bars).
+#             S&P 500 futures (ES) overnight: yesterday's 4 pm to today's 9:30 am, from Yahoo 30-min bars.
+#             WTI (CL), Brent (BZ), 10-year yield (^TNX, in basis points), VIX (^VIX, in points):
+#             Yahoo, the only free source for these; today's price vs the previous settle/close.
+#             Futures are always compared within one contract (see front_contract): Yahoo's continuous
+#             series jumps when a contract expires, which once showed Brent -10.8% on a -7.5% day.
+#   new bets  the 3 biggest open-interest increases overnight across the watchlist (official OCC data)
+#   events    the 3 biggest 24h odds moves on liquid Polymarket markets (same rules as the Events tab)
+#   system    one line; problems go to the top
+# Weekends and market holidays: system line and events only.
+#
+# Usage: briefing.py          build and send
+#        briefing.py dry      print it, send nothing
+#        FORCE=1 ...          treat now as a trading day (for testing after hours)
 
 from __future__ import annotations
 
@@ -68,7 +67,6 @@ def normal_of(changes: list[float]) -> float | None:
 # ---------- market data
 
 def stock_moves(keys: dict, today: date) -> tuple[dict[str, float], dict[str, float], dict[str, list[float]], date]:
-    """price now, % change vs previous close, past daily % changes, previous trading day."""
     syms = ["SPY", *MAG7]
     end = (datetime.now(timezone.utc) - timedelta(minutes=16)).isoformat()
     bars = alpaca(ALPACA_DATA, "/v2/stocks/bars", keys, symbols=",".join(syms), timeframe="1Day",
@@ -98,11 +96,6 @@ def yahoo_history(ticker: str, period: str, interval: str):
 
 
 def front_contract(root: str, exchange: str, months: str, today: date) -> str:
-    """The specific futures contract Yahoo's continuous `root=F` currently points at, e.g. BZF27.NYM.
-
-    The continuous series switches contracts when one expires (Brent and WTI monthly, ES quarterly),
-    so comparing its prices across a switch shows a fake move. Comparing one contract with itself doesn't.
-    Falls back to the continuous series if no contract matches."""
     cont = yahoo_history(f"{root}=F", "5d", "1d")
     for ahead in range(6):
         y, m = today.year + (today.month - 1 + ahead) // 12, (today.month - 1 + ahead) % 12 + 1
@@ -120,7 +113,6 @@ def front_contract(root: str, exchange: str, months: str, today: date) -> str:
 
 
 def yahoo_daily(ticker: str, today: date) -> tuple[float, float, list[float]]:
-    """latest price, previous close, past daily closes (excluding today)."""
     h = yahoo_history(ticker, "3mo", "1d")
     closes = [(ix.date(), float(v)) for ix, v in h.items()]
     past = [c for d, c in closes if d < today]
@@ -129,7 +121,6 @@ def yahoo_daily(ticker: str, today: date) -> tuple[float, float, list[float]]:
 
 
 def es_overnight(today: date) -> tuple[float, list[float]]:
-    """S&P 500 futures % move from the previous session's 4 pm to today's 9:30 am, plus past ones."""
     h = yahoo_history(front_contract("ES", "CME", "HMUZ", today), "1mo", "30m")
     at_close, at_open = {}, {}  # date -> price
     for ix, v in h.items():

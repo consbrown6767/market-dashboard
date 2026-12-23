@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""Append-only forecast log and scorecard.
-
-Three kinds of score, because one election can't validate a model on its own:
-  1. Brier scores on questions that have resolved (lower is better; always saying 50% scores 0.25).
-  2. "Did the market move toward me?": each logged gap between raw and market is checked
-     7, 30 and 90 days later. This is a proxy, not proof of being right.
-  3. Final Brier scores on nominees and the winner, which use the same code as 1.
-
-Each log entry stores a hash of the entry before it, so editing history breaks the chain and
-`verify` finds it. That gives a tamper check without needing git.
-
-Usage: python3 forecasts.py verify
-       python3 forecasts.py scorecard
-       python3 forecasts.py questions
-       python3 forecasts.py resolve "senate-2026/AK-dem" no "Sullivan held the seat"
-"""
+# Append-only forecast log and scorecard.
+#
+# Three kinds of score, because one election can't validate a model on its own:
+#   1. Brier scores on questions that have resolved (lower is better; always saying 50% scores 0.25).
+#   2. "Did the market move toward me?": each logged gap between raw and market is checked
+#      7, 30 and 90 days later. This is a proxy, not proof of being right.
+#   3. Final Brier scores on nominees and the winner, which use the same code as 1.
+#
+# Each log entry stores a hash of the entry before it, so editing history breaks the chain and
+# `verify` finds it. That gives a tamper check without needing git.
+#
+# Usage: python3 forecasts.py verify
+#        python3 forecasts.py scorecard
+#        python3 forecasts.py questions
+#        python3 forecasts.py resolve "senate-2026/AK-dem" no "Sullivan held the seat"
 
 from __future__ import annotations
 
@@ -53,7 +52,6 @@ def read_log(path: Path) -> list[dict]:
 
 
 def chain_append(path: Path, entry: dict) -> dict:
-    """Add one entry to a hash-chained log."""
     log = read_log(path)
     entry = {**entry, "seq": len(log) + 1, "prev_hash": log[-1]["hash"] if log else ""}
     entry["hash"] = entry_hash(entry)
@@ -64,7 +62,6 @@ def chain_append(path: Path, entry: dict) -> dict:
 
 
 def verify_log(path: Path) -> int | None:
-    """Return the sequence number of the first broken entry, or None if the log is intact."""
     previous = ""
     for position, entry in enumerate(read_log(path), start=1):
         if entry["seq"] != position or entry["prev_hash"] != previous or entry_hash(entry) != entry["hash"]:
@@ -86,8 +83,6 @@ def resolve(question: str, outcome: bool, note: str = "", path: Path = RESOLUTIO
 
 
 def brier_by_source(forecasts: list[dict], resolutions: list[dict]) -> dict:
-    """Average Brier score per source. Each source's latest forecast on a question counts, so a
-    question repeated every turn can't outweigh the others."""
     outcomes = {r["question"]: r["outcome"] for r in resolutions}
     latest = {}
     for f in forecasts:
@@ -107,8 +102,6 @@ def record_gap(market: str, candidate: str, raw: float, market_price: float, pat
 
 
 def gap_results(gaps: list[dict], price_at, today: datetime | None = None) -> dict:
-    """Score each gap at each checkpoint that has arrived. `price_at(market, candidate, when)`
-    returns the market price at that time, or None if there's no data."""
     today = today or datetime.now(timezone.utc)
     # A gap logged twice in a day is one bet, not two. Keep the latest.
     gaps = list({(g["market"], g["candidate"], g["at"][:10]): g for g in gaps}.values())

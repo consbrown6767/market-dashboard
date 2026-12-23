@@ -1,4 +1,4 @@
-"""Tests for senate.py, blend.py and turns.py, using small made-up cases."""
+# Tests for senate.py, blend.py and turns.py, using small made-up cases.
 
 import tempfile
 import unittest

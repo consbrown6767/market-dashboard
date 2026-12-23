@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Save one snapshot of the 2028 Senate markets on Kalshi and Polymarket.
-
-Run by hand for now. It writes only inside this project, to data/senate/.
-A state that fails is recorded and skipped: thin state markets come and go, and one missing
-state shouldn't lose the rest.
-
-Usage: python3 snapshot_senate.py
-"""
+# Save one snapshot of the 2028 Senate markets on Kalshi and Polymarket.
+#
+# Run by hand for now. It writes only inside this project, to data/senate/.
+# A state that fails is recorded and skipped: thin state markets come and go, and one missing
+# state shouldn't lose the rest.
+#
+# Usage: python3 snapshot_senate.py
 
 from __future__ import annotations
 

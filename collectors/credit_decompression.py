@@ -1,13 +1,12 @@
-"""Credit spread decompression: are stock selloffs more likely once tight corporate bond spreads start widening fast?
-Plan (fixed before results): docs/credit-decompression/PLAN.md. Research only.
-
-    credit_decompression.py check     sanity checks only (no results shown)
-    credit_decompression.py run
-
-Test A: Moody's BAA - AAA (FRED, monthly, 1919-). Test B: the Fed's GZ spread (ebp_csv.csv, monthly, 1973-).
-Stocks: French US market and T-bill (ff_daily). Output: ~/MarketData/credit_decompression/.
-Spread files are downloaded by hand into its inputs/ folder (FRED BAA.csv and AAA.csv; federalreserve.gov ebp_csv.csv).
-"""
+# Credit spread decompression: are stock selloffs more likely once tight corporate bond spreads start widening fast?
+# Plan (fixed before results): docs/credit-decompression/PLAN.md. Research only.
+#
+#     credit_decompression.py check     sanity checks only (no results shown)
+#     credit_decompression.py run
+#
+# Test A: Moody's BAA - AAA (FRED, monthly, 1919-). Test B: the Fed's GZ spread (ebp_csv.csv, monthly, 1973-).
+# Stocks: French US market and T-bill (ff_daily). Output: ~/MarketData/credit_decompression/.
+# Spread files are downloaded by hand into its inputs/ folder (FRED BAA.csv and AAA.csv; federalreserve.gov ebp_csv.csv).
 
 from __future__ import annotations
 
@@ -42,7 +41,6 @@ def read(name: str, col: str) -> pd.Series:
 
 
 def signal(sp: pd.Series, win: int, pct: float, need_tight: bool = True) -> tuple[pd.Series, pd.Series]:
-    """(signal on, 3-month change). Past data only."""
     roll = lambda x, f: x.rolling(win + 1).apply(f, raw=True)
     tight = roll(sp, lambda w: (w < w[-1]).mean())
     tight = (tight < pct).astype(float).where(tight.notna())
@@ -56,7 +54,6 @@ def signal(sp: pd.Series, win: int, pct: float, need_tight: bool = True) -> tupl
 
 
 def position(on: pd.Series, chg: pd.Series) -> pd.Series:
-    """1 = stocks, 0 = T-bills. Out when the signal comes on, back when the 3-month change is zero or below."""
     pos, p = [], 1
     for t, v in on.items():
         p = 0 if v else (1 if p == 0 and chg[t] <= 0 else p)
@@ -65,14 +62,12 @@ def position(on: pd.Series, chg: pd.Series) -> pd.Series:
 
 
 def worst_ahead(lvl: pd.Series, t: pd.Period, ahead: int = AHEAD) -> float:
-    """Worst daily close in the next `ahead` months against this month-end's close."""
     base = lvl[:t.end_time].iloc[-1]
     nxt = lvl[(lvl.index > t.end_time) & (lvl.index <= (t + ahead).end_time)]
     return float(nxt.min() / base - 1)
 
 
 def warn(on: pd.Series, worst: pd.Series) -> dict:
-    """How often a selloff followed, signal months against the rest, with the sliding test for luck."""
     idx = on.index.intersection(worst.index)
     s, y = on[idx].values, (worst[idx] <= -FALL).values.astype(float)
     if s.sum() in (0, len(s)):
@@ -94,13 +89,12 @@ def money(r: pd.Series) -> dict:
 
 
 def strat(pos: pd.Series, R: pd.Series, rf: pd.Series) -> pd.Series:
-    """Position decided at a month end earns the next month's return."""
+    """Decided at a month end, earns the next month's return."""
     w = pos.shift(1).reindex(R.index).dropna()
     return w * R[w.index] + (1 - w) * rf[w.index] - COST * w.diff().abs().fillna(0)
 
 
 def episodes(on: pd.Series, lvl: pd.Series, R: pd.Series) -> list[dict]:
-    """Signal months less than a year apart count as one period."""
     eps, k0 = [], None
     for k, (t, v) in enumerate(on.items()):
         if v:
@@ -128,7 +122,6 @@ def episodes(on: pd.Series, lvl: pd.Series, R: pd.Series) -> list[dict]:
 
 
 def selloffs(lvl: pd.Series, on: pd.Series, start: str) -> list[dict]:
-    """Falls of 10%+ from a record high, peaks a year or more after the first possible signal, and whether the signal was on in the 12 months to the peak."""
     out, hi = [], lvl.cummax()
     grp = (lvl == hi).cumsum()
     for _, g in lvl.groupby(grp):
@@ -229,4 +222,4 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["run"]:
         print(json.dumps(run(), indent=1))
     else:
-        raise SystemExit(__doc__)
+        raise SystemExit("usage:\n  credit_decompression.py check     sanity checks only (no results shown)\n  credit_decompression.py run")

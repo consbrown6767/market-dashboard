@@ -1,4 +1,4 @@
-"""Tests for model.py on simple games where the right answer is known."""
+# Tests for model.py on simple games where the right answer is known.
 
 import json
 import random

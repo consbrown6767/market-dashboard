@@ -1,11 +1,10 @@
-"""Older price history for the Spreads tab: Yahoo daily closes from 2000, joined onto Alpaca's.
-
-Alpaca's free plan only goes back to 2016. Yahoo fills the years before, and only those: from the
-first Alpaca day on, Alpaca stays the source. The Yahoo part is rescaled so it meets Alpaca exactly on
-that first day (both are dividend- and split-adjusted, so only the level differs), which keeps the
-ratio chart free of a jump at the join. Nothing is stored; fetched histories are kept in memory.
-Yahoo is unofficial: if it fails, the series is returned unchanged and the reason is passed back.
-"""
+# Older price history for the Spreads tab: Yahoo daily closes from 2000, joined onto Alpaca's.
+#
+# Alpaca's free plan only goes back to 2016. Yahoo fills the years before, and only those: from the
+# first Alpaca day on, Alpaca stays the source. The Yahoo part is rescaled so it meets Alpaca exactly on
+# that first day (both are dividend- and split-adjusted, so only the level differs), which keeps the
+# ratio chart free of a jump at the join. Nothing is stored; fetched histories are kept in memory.
+# Yahoo is unofficial: if it fails, the series is returned unchanged and the reason is passed back.
 
 from __future__ import annotations
 
@@ -24,7 +23,6 @@ _lock = threading.Lock()
 
 
 def yahoo_closes(sym: str) -> dict[str, float]:
-    """{date: dividend-adjusted close} from 2000 (or the first trading day) to today."""
     with _lock:
         hit = _cache.get(sym)
         if hit and time.time() - hit[0] < TTL:
@@ -44,8 +42,6 @@ def yahoo_closes(sym: str) -> dict[str, float]:
 
 
 def extend(sym: str, recent: dict[str, float]) -> tuple[dict[str, float], str | None, str | None]:
-    """recent ({date: close} from Alpaca or the database) with Yahoo's earlier days put in front.
-    Returns (series, join date or None if nothing was added, error or None)."""
     try:
         old = yahoo_closes(sym)
     except Exception as e:

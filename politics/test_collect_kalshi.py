@@ -1,4 +1,4 @@
-"""Tests for collect_kalshi.py. They use fake responses and never call Kalshi."""
+# Tests for collect_kalshi.py. They use fake responses and never call Kalshi.
 
 import json
 import tempfile

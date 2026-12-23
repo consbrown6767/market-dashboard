@@ -1,22 +1,21 @@
-"""Fast event forecasts: one-off chances for dated events (leadership votes, Fed meetings,
-confirmations), written to the prediction ledger before the event and scored against the betting
-market's price at the same moment. Run by hand; nothing is scheduled.
-
-Each forecast is a JSON file in docs/event-forecasts/ (kept in git as the evidence):
-    {"id": "...", "target": "plain statement that will be true or false",
-     "opens_at": "when the event starts (no forecast after this)", "resolves_at": "when the answer is known",
-     "who": "claude" (default) or "owner" (the owner's own forecast journal),
-     "p": 0.03, "method": "how p was set, by a fixed rule", "sources": [...],
-     "market": {"poly_market_id": "...", "note": "how well the market matches the target"}}
-
-    event_forecast.py log docs/event-forecasts/<file>.json      # refused once the event has started
-    event_forecast.py due                                       # forecasts waiting for an answer
-    event_forecast.py resolve <prediction id> <1|0> "<source>"  # 1 = it happened
-
-Rules (the ledger's, plus two): the chance must come from a written rule and sourced evidence, never
-from the market price it's compared with; and the market baseline is the latest stored Polymarket
-price at the moment of logging, not one picked by hand.
-"""
+# Fast event forecasts: one-off chances for dated events (leadership votes, Fed meetings,
+# confirmations), written to the prediction ledger before the event and scored against the betting
+# market's price at the same moment. Run by hand; nothing is scheduled.
+#
+# Each forecast is a JSON file in docs/event-forecasts/ (kept in git as the evidence):
+#     {"id": "...", "target": "plain statement that will be true or false",
+#      "opens_at": "when the event starts (no forecast after this)", "resolves_at": "when the answer is known",
+#      "who": "claude" (default) or "owner" (the owner's own forecast journal),
+#      "p": 0.03, "method": "how p was set, by a fixed rule", "sources": [...],
+#      "market": {"poly_market_id": "...", "note": "how well the market matches the target"}}
+#
+#     event_forecast.py log docs/event-forecasts/<file>.json      # refused once the event has started
+#     event_forecast.py due                                       # forecasts waiting for an answer
+#     event_forecast.py resolve <prediction id> <1|0> "<source>"  # 1 = it happened
+#
+# Rules (the ledger's, plus two): the chance must come from a written rule and sourced evidence, never
+# from the market price it's compared with; and the market baseline is the latest stored Polymarket
+# price at the moment of logging, not one picked by hand.
 
 from __future__ import annotations
 
@@ -68,7 +67,7 @@ def main(argv: list[str]) -> None:
         ledger.resolve(db, int(argv[1]), int(argv[2]), argv[3])
         print("resolved")
     else:
-        raise SystemExit(__doc__)
+        raise SystemExit("usage:\n  event_forecast.py log docs/event-forecasts/<file>.json      # refused once the event has started\n  event_forecast.py due                                       # forecasts waiting for an answer\n  event_forecast.py resolve <prediction id> <1|0> \"<source>\"  # 1 = it happened")
 
 
 if __name__ == "__main__":

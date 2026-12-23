@@ -1,14 +1,13 @@
-"""Monthly return series for the savings-path simulator on the Research tab.
-
-Writes ~/MarketData/savings/paths.json: one monthly return per month since 1928 for four ways of
-holding US stocks, built with the same functions and costs as the studies that tested them:
-  tbills      T-bills (the "kept it in cash" yardstick)
-  market      the US stock market, 1x                      (French data library)
-  lev2        2x the market, reset monthly                 (constant_leverage.py: 1% a year to borrow, 0.05% per trade)
-  lev_trend   2x while above the 200-day average, else T-bills  (tournament.py)
-The dashboard reads the file and the browser runs the what-ifs. This is history replayed, not a
-forecast. Run by hand after the French data is refreshed:  savings_paths.py
-"""
+# Monthly return series for the savings-path simulator on the Research tab.
+#
+# Writes ~/MarketData/savings/paths.json: one monthly return per month since 1928 for four ways of
+# holding US stocks, built with the same functions and costs as the studies that tested them:
+#   tbills      T-bills (the "kept it in cash" yardstick)
+#   market      the US stock market, 1x                      (French data library)
+#   lev2        2x the market, reset monthly                 (constant_leverage.py: 1% a year to borrow, 0.05% per trade)
+#   lev_trend   2x while above the 200-day average, else T-bills  (tournament.py)
+# The dashboard reads the file and the browser runs the what-ifs. This is history replayed, not a
+# forecast. Run by hand after the French data is refreshed:  savings_paths.py
 
 from __future__ import annotations
 

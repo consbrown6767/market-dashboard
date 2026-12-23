@@ -1,4 +1,4 @@
-"""Tests for backfill_history.py, using made-up candles."""
+# Tests for backfill_history.py, using made-up candles.
 
 import unittest
 

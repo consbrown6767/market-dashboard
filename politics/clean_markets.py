@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""Turn raw Polymarket and Kalshi snapshots into comparable odds, then check them.
-
-Cleaning rules:
-  * One price per candidate: the midpoint of bid and ask. Polymarket's own price is used when
-    a long shot has no bid.
-  * One snapshot per hour: the last one in that hour.
-  * A market over 100% is scaled down, since real probabilities can't exceed 100%.
-  * A market under 100% is NOT scaled up. The gap is kept as "unlisted", because it may be
-    people not listed yet or a discount for money tied up until 2028. Spreading it across
-    named candidates would inflate them by an amount nobody can justify.
-
-Any name missing from candidates.json is reported, never silently dropped.
-
-Usage: python3 clean_markets.py
-"""
+# Turn raw Polymarket and Kalshi snapshots into comparable odds, then check them.
+#
+# Cleaning rules:
+#   * One price per candidate: the midpoint of bid and ask. Polymarket's own price is used when
+#     a long shot has no bid.
+#   * One snapshot per hour: the last one in that hour.
+#   * A market over 100% is scaled down, since real probabilities can't exceed 100%.
+#   * A market under 100% is NOT scaled up. The gap is kept as "unlisted", because it may be
+#     people not listed yet or a discount for money tied up until 2028. Spreading it across
+#     named candidates would inflate them by an amount nobody can justify.
+#
+# Any name missing from candidates.json is reported, never silently dropped.
+#
+# Usage: python3 clean_markets.py
 
 from __future__ import annotations
 
@@ -67,7 +66,6 @@ def add_quote(book: dict, market: str, timestamp: str, candidate: str, bid, ask,
 
 
 def polymarket_rows(data_dir: Path, name: str, live_dir: Path | None = None) -> list[dict]:
-    """Rows from the backup pull, then any live rows, so newer data wins within an hour."""
     rows = read_jsonl(data_dir / name)
     if live_dir and (live_dir / name).exists():
         rows += read_jsonl(live_dir / name)
@@ -107,7 +105,6 @@ def load_kalshi(data_dir: Path, lookup: dict, history: Path | None = None) -> tu
 
 
 def clean_market(quotes: dict) -> dict:
-    """Apply the over/under 100% rule to one market at one hour."""
     raw_sum = sum(q["mid"] for q in quotes.values())
     scale = 1 / raw_sum if raw_sum > 1 else 1
     return {
@@ -118,7 +115,6 @@ def clean_market(quotes: dict) -> dict:
 
 
 def latest_view(book: dict) -> dict:
-    """The most recent hour of each market, cleaned."""
     view = {}
     for market, hours in book.items():
         hour = max(hours)
@@ -132,7 +128,6 @@ def hours_apart(first: str, second: str) -> float:
 
 
 def win_if_nominated(view: dict) -> dict:
-    """Implied chance of winning if nominated: P(win) / P(nominated)."""
     implied = {}
     for market in ("nominee_d", "nominee_r"):
         for candidate, nominee in view.get(market, {}).get("odds", {}).items():
@@ -143,7 +138,6 @@ def win_if_nominated(view: dict) -> dict:
 
 
 def party_check(view: dict, parties: dict) -> dict:
-    """Candidate win odds added up by party, next to the party market itself."""
     sums = {"D": 0.0, "R": 0.0, "unassigned": 0.0}
     for candidate, odds in view.get("winner", {}).get("odds", {}).items():
         sums[parties.get(candidate) or "unassigned"] += odds

@@ -1,16 +1,15 @@
-"""Daily bars for every leg of the pairs in shared/pairs.json (RSP/SPY, KO/PEP, CVX/XOM, ...).
-
-  daily_bars_adj   Full-market (SIP) daily bars from Alpaca, adjusted for splits AND dividends
-                   (adjustment=all), 2016 onward. Total-return adjusted so a ratio of two legs
-                   isn't distorted by one paying bigger dividends. Today's bar is partial and
-                   ~16 minutes old (the free plan's limit), refreshed on every run.
-
-Separate from stock_bars_daily (raw prices, for lining up option strikes). The first run per
-symbol loads from 2016; later runs re-read the last 10 days (adjusted history can shift
-slightly when a new dividend is paid, so a full reload happens on Saturdays).
-
-Usage: python spreads_collector.py [--full]
-"""
+# Daily bars for every leg of the pairs in shared/pairs.json (RSP/SPY, KO/PEP, CVX/XOM, ...).
+#
+#   daily_bars_adj   Full-market (SIP) daily bars from Alpaca, adjusted for splits AND dividends
+#                    (adjustment=all), 2016 onward. Total-return adjusted so a ratio of two legs
+#                    isn't distorted by one paying bigger dividends. Today's bar is partial and
+#                    ~16 minutes old (the free plan's limit), refreshed on every run.
+#
+# Separate from stock_bars_daily (raw prices, for lining up option strikes). The first run per
+# symbol loads from 2016; later runs re-read the last 10 days (adjusted history can shift
+# slightly when a new dividend is paid, so a full reload happens on Saturdays).
+#
+# Usage: python spreads_collector.py [--full]
 
 from __future__ import annotations
 

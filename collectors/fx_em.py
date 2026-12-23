@@ -1,11 +1,10 @@
-"""Emerging-market currency strategies (9 versions), reusing the mechanics of fx_research.py.
-Plan fixed before any EM data was loaded: docs/fx/EM_PLAN.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       FRED and Yahoo spot rates, OECD rates and CPI into macro_series (Yahoo series named "YF:USDxxx=X")
-  explore    sandbox 2004-2013 only; results to ~/MarketData/fx/em-explore-<date>.json
-  holdout    vault 2014-2026 for docs/fx/EM_FINALISTS.md (must be committed)
-"""
+# Emerging-market currency strategies (9 versions), reusing the mechanics of fx_research.py.
+# Plan fixed before any EM data was loaded: docs/fx/EM_PLAN.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       FRED and Yahoo spot rates, OECD rates and CPI into macro_series (Yahoo series named "YF:USDxxx=X")
+#   explore    sandbox 2004-2013 only; results to ~/MarketData/fx/em-explore-<date>.json
+#   holdout    vault 2014-2026 for docs/fx/EM_FINALISTS.md (must be committed)
 
 from __future__ import annotations
 
@@ -251,7 +250,7 @@ def main() -> int:
     elif cmd == "holdout":
         print(json.dumps(job_holdout(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/fx_em.py")
         return 1
     return 0
 

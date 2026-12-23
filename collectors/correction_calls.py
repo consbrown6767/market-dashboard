@@ -1,9 +1,8 @@
-"""Buy calls on 10% corrections in the 20 largest S&P 500 stocks; hold until the stock is back at its
-pre-correction high. Plan fixed first: docs/correction-calls/PLAN.md. Research only.
-
-    correction_calls.py shares    # today's total share counts from Yahoo (cached)
-    correction_calls.py run       # the backtest, once
-"""
+# Buy calls on 10% corrections in the 20 largest S&P 500 stocks; hold until the stock is back at its
+# pre-correction high. Plan fixed first: docs/correction-calls/PLAN.md. Research only.
+#
+#     correction_calls.py shares    # today's total share counts from Yahoo (cached)
+#     correction_calls.py run       # the backtest, once
 
 from __future__ import annotations
 
@@ -208,4 +207,4 @@ if __name__ == "__main__":
     elif cmd == ["run"]:
         print(json.dumps(run(), indent=1, default=str))
     else:
-        raise SystemExit(__doc__)
+        raise SystemExit("usage:\n  correction_calls.py shares    # today's total share counts from Yahoo (cached)\n  correction_calls.py run       # the backtest, once")

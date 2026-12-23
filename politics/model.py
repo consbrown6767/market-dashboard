@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""The raw presidential model: run the 2028 race many times and count who wins.
-
-One simulated race:
-  1. Draw the national environment (the generic popular vote margin).
-  2. Each candidate decides whether to run. Some defer to a named rival.
-  3. Each party's primary runs state by state in five windows (primaries.json). Regions favor
-     some lanes, candidates get a home-state boost, and winners gain momentum. Weak candidates
-     drop out between windows, and their support goes mostly to candidates in the same lane.
-  4. The nominees meet in the general: environment plus each nominee's strength plus noise
-     sets the national margin. Every state then votes: its 2024 lean, plus that margin, plus
-     regional and state noise, plus a home-state edge. The winner needs 270 electoral votes.
-
-The model never reads market prices. Same inputs and seed always give the same answer.
-
-Usage: python3 model.py
-"""
+# The raw presidential model: run the 2028 race many times and count who wins.
+#
+# One simulated race:
+#   1. Draw the national environment (the generic popular vote margin).
+#   2. Each candidate decides whether to run. Some defer to a named rival.
+#   3. Each party's primary runs state by state in five windows (primaries.json). Regions favor
+#      some lanes, candidates get a home-state boost, and winners gain momentum. Weak candidates
+#      drop out between windows, and their support goes mostly to candidates in the same lane.
+#   4. The nominees meet in the general: environment plus each nominee's strength plus noise
+#      sets the national margin. Every state then votes: its 2024 lean, plus that margin, plus
+#      regional and state noise, plus a home-state edge. The winner needs 270 electoral votes.
+#
+# The model never reads market prices. Same inputs and seed always give the same answer.
+#
+# Usage: python3 model.py
 
 from __future__ import annotations
 
@@ -127,7 +126,6 @@ def load_states(path: Path = STATES) -> tuple:
 
 def with_changes(game: Game, p_run: dict | None = None, strength_shift: dict | None = None,
                  env_shift: float = 0.0) -> Game:
-    """A copy of the game with some candidates' chances changed. Used for turns and what-ifs."""
     p_run, strength_shift = p_run or {}, strength_shift or {}
     # Someone certain to run isn't deferring to anyone.
     changed = tuple(replace(c, p_run=p_run.get(c.id, c.p_run), strength=c.strength + strength_shift.get(c.id, 0.0),
@@ -147,7 +145,6 @@ def draw_field(rng: random.Random, candidates: list) -> list:
 
 def play_window(rng: random.Random, stage: Stage, active: list, scores: dict, people: dict, delegates: Counter,
                 tracker: Counter | None) -> dict:
-    """Vote every state in one window. Returns each candidate's share of the window's vote."""
     party = people[active[0]].party
     regional = LANE_REGION.get(party, {})
     window_votes = Counter()
@@ -174,7 +171,6 @@ def play_window(rng: random.Random, stage: Stage, active: list, scores: dict, pe
 
 
 def run_primary(rng: random.Random, field: list, tracker: Counter | None = None) -> Candidate:
-    """Run one party's primary. `tracker` counts who survives each window, if given."""
     people = {c.id: c for c in field}
     scores = {c.id: c.strength + rng.gauss(0, STRENGTH_SD) for c in field}
     delegates = Counter()
@@ -206,7 +202,6 @@ def run_primary(rng: random.Random, field: list, tracker: Counter | None = None)
 
 
 def electoral_college(rng: random.Random, states: tuple, margin: float, dem: Candidate, rep: Candidate) -> tuple:
-    """Vote every state. Returns Democratic electoral votes, each state's margin, and the tipping state."""
     regions = {}
     results = []
     votes = 0
@@ -303,7 +298,6 @@ def simulate(game: Game, runs: int = SIMULATIONS, seed: int = SEED, keep_draws: 
 
 
 def primary_state_odds(stages: Counter, game: Game, runs: int) -> dict:
-    """The two likeliest winners of each state's primary, for each party."""
     party_of = {c.id: c.party for c in game.candidates}
     table = {"D": {}, "R": {}}
     for key, count in stages.items():
@@ -314,8 +308,6 @@ def primary_state_odds(stages: Counter, game: Game, runs: int) -> dict:
 
 
 def what_if_out(game: Game, base: dict, runs: int = 5000, count: int = 4) -> list:
-    """Remove each party's likeliest nominees one at a time: who gains, and does the party's
-    chance change? This shows how much of the race rests on one player's decision."""
     rows = []
     for market, party in (("nominee_d", "D"), ("nominee_r", "R")):
         top = sorted((c for c in base[market] if not c.startswith("field")), key=base[market].get, reverse=True)[:count]

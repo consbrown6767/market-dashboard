@@ -1,8 +1,7 @@
-"""Tests for the stock direction model (stock_direction.py): option pricing against a slow exact method,
-implied volatility round trips, week blocks, and ranks. Synthetic data, no database or network.
-
-Run from collectors/:  ~/MarketData/.venv/bin/python -m unittest test_stock_direction
-"""
+# Tests for the stock direction model (stock_direction.py): option pricing against a slow exact method,
+# implied volatility round trips, week blocks, and ranks. Synthetic data, no database or network.
+#
+# Run from collectors/:  ~/MarketData/.venv/bin/python -m unittest test_stock_direction
 
 import math
 import unittest
@@ -15,7 +14,6 @@ import stock_direction as m
 
 
 def crr_american_put(S, K, T, r, sig, steps=2000):
-    """Cox-Ross-Rubinstein binomial tree: slow but exact in the limit."""
     dt = T / steps
     u = math.exp(sig * math.sqrt(dt))
     d = 1 / u

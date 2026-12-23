@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""The strategic layer: the decisions where players really do react to each other.
-
-1. ENTRY. Whether to run depends on who else runs. Each candidate's payoff is their rough
-   nomination chance minus a personal cost. Costs are solved so that today's p_run values are
-   already an equilibrium, which adds no new opinions about who wants to run. The game then
-   answers one question: when one player's decision changes, how do the others respond?
-
-2. CONSOLIDATION. Two candidates in a lane can split its voters. Staying is better for each
-   unless their own chance falls below what they'd get by exiting, such as a VP slot or cabinet
-   post. That is a prisoner's-dilemma shape, and it shows which lanes are under pressure.
-
-3. VP PICK. Each likely nominee picks the running mate who helps the ticket most.
-
-Everything uses a quick formula, not the full simulation, so these are rough and meant
-for comparing choices. Results are only applied to the model in explicit what-if scenarios.
-
-Usage: python3 game_theory.py
-"""
+# The strategic layer: the decisions where players really do react to each other.
+#
+# 1. ENTRY. Whether to run depends on who else runs. Each candidate's payoff is their rough
+#    nomination chance minus a personal cost. Costs are solved so that today's p_run values are
+#    already an equilibrium, which adds no new opinions about who wants to run. The game then
+#    answers one question: when one player's decision changes, how do the others respond?
+#
+# 2. CONSOLIDATION. Two candidates in a lane can split its voters. Staying is better for each
+#    unless their own chance falls below what they'd get by exiting, such as a VP slot or cabinet
+#    post. That is a prisoner's-dilemma shape, and it shows which lanes are under pressure.
+#
+# 3. VP PICK. Each likely nominee picks the running mate who helps the ticket most.
+#
+# Everything uses a quick formula, not the full simulation, so these are rough and meant
+# for comparing choices. Results are only applied to the model in explicit what-if scenarios.
+#
+# Usage: python3 game_theory.py
 
 from __future__ import annotations
 
@@ -42,20 +41,17 @@ def sigmoid(x: float) -> float:
 
 
 def nomination_chance(me, party: list, entry: dict) -> float:
-    """Rough chance of winning the nomination if I run, given everyone else's chance of running."""
     rivals = sum(entry[c.id] * math.exp(c.strength) * (SAME_LANE_WEIGHT if c.lane == me.lane else 1.0)
                  for c in party if c.id != me.id)
     return math.exp(me.strength) / (math.exp(me.strength) + rivals)
 
 
 def solve_costs(party: list) -> dict:
-    """The personal costs that make the current p_run values a resting point."""
     entry = {c.id: c.p_run for c in party}
     return {c.id: nomination_chance(c, party, entry) - logit(c.p_run) / SENSITIVITY for c in party}
 
 
 def respond(party: list, fixed: dict) -> dict:
-    """Everyone re-decides until no one wants to change. `fixed` holds decisions already made."""
     costs = solve_costs(party)
     entry = {c.id: fixed.get(c.id, c.p_run) for c in party}
     for _ in range(ITERATIONS):
@@ -67,7 +63,6 @@ def respond(party: list, fixed: dict) -> dict:
 
 
 def entry_shocks(game: Game, players: list, decision: float = 0.0) -> list:
-    """If each named player's decision is settled, who else changes their mind?"""
     rows = []
     for player in players:
         me = next(c for c in game.candidates if c.id == player)
@@ -82,7 +77,6 @@ def entry_shocks(game: Game, players: list, decision: float = 0.0) -> list:
 
 
 def strategic_what_if(game: Game, shock: dict, base: dict, runs: int = 5000) -> dict:
-    """Compare a simple what-if (others don't react) with a strategic one (they do)."""
     party = [c for c in game.candidates if c.party == shock["party"]]
     simple = simulate(with_changes(game, p_run={shock["player"]: 0.0 if shock["decision"] == "out" else 1.0}), runs=runs)
     strategic = simulate(with_changes(game, p_run={c.id: shock["new_p_run"][c.id] for c in party}), runs=runs)
@@ -91,7 +85,6 @@ def strategic_what_if(game: Game, shock: dict, base: dict, runs: int = 5000) -> 
 
 
 def lane_pressure(game: Game, nominee_odds: dict) -> list:
-    """For the two strongest players in each lane: is either better off leaving?"""
     rows = []
     for party_code in ("D", "R"):
         party = [c for c in game.candidates if c.party == party_code and not c.id.startswith("field")]
@@ -111,7 +104,6 @@ def lane_pressure(game: Game, nominee_odds: dict) -> list:
 
 
 def vp_scores(game: Game, nominee_odds: dict, nominees_per_party: int = 2, picks: int = 3) -> list:
-    """Best running mates for each likely nominee: electability, balance, and a swing state."""
     rows = []
     for party_code, market in (("D", "nominee_d"), ("R", "nominee_r")):
         party = [c for c in game.candidates if c.party == party_code and not c.id.startswith("field")]

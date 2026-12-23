@@ -1,15 +1,14 @@
-"""Local dashboard server: serves dashboard/static and a small JSON API over ~/MarketData/options.db.
-
-Read-only: opens the database with mode=ro and never writes. Collectors are the only writers.
-(The exceptions, outside the database: saving or removing a spread edits shared/pairs.json, and
-editing a watchlist edits shared/watchlists.json, and the Snow tab's + edits shared/snow_spots.json.)
-Listens on the home network (0.0.0.0) since 2026-11-17, at the owner's request, so phones and other
-computers on the same Wi-Fi can open it. There's no login. Changes (saving a spread or a watchlist) are
-only accepted from this Mac itself. Set HOST=127.0.0.1 to go back to this-Mac-only.
-
-Run:  ~/MarketData/.venv/bin/python dashboard/server.py      then open http://127.0.0.1:8765
-(install.sh also runs it as an always-on background job.)
-"""
+# Local dashboard server: serves dashboard/static and a small JSON API over ~/MarketData/options.db.
+#
+# Read-only: opens the database with mode=ro and never writes. Collectors are the only writers.
+# (The exceptions, outside the database: saving or removing a spread edits shared/pairs.json, and
+# editing a watchlist edits shared/watchlists.json, and the Snow tab's + edits shared/snow_spots.json.)
+# Listens on the home network (0.0.0.0) since 2026-11-17, at the owner's request, so phones and other
+# computers on the same Wi-Fi can open it. There's no login. Changes (saving a spread or a watchlist) are
+# only accepted from this Mac itself. Set HOST=127.0.0.1 to go back to this-Mac-only.
+#
+# Run:  ~/MarketData/.venv/bin/python dashboard/server.py      then open http://127.0.0.1:8765
+# (install.sh also runs it as an always-on background job.)
 
 from __future__ import annotations
 
@@ -115,9 +114,6 @@ def api_options(q):
 
 
 def api_option_detail(q):
-    """One symbol's options picture from the official views: open interest by strike (OCC, as of the
-    last close), and the latest Alpaca snapshot (quotes, IV, volume). Expired contracts are dropped
-    (OCC can still list the last expiration). Raw positioning only; no strategy rules applied."""
     sym = q.get("symbol", [""])[0].upper()
     today = datetime.now(ET).date().isoformat()
     with db() as conn:
@@ -199,7 +195,7 @@ def _bars(path: str, symbol: str, timeframe: str, start: datetime, **extra) -> l
 
 
 def _chart_points(bars: list[dict], intraday: bool) -> list[dict]:
-    """Lightweight Charts shows times in UTC, so intraday times are shifted to New York wall-clock."""
+    """The chart shows UTC, so times are shifted to New York."""
     pts = []
     for x in bars:
         t = datetime.fromisoformat(x["t"].replace("Z", "+00:00"))
@@ -229,7 +225,6 @@ def api_stock_bars(q):
 
 
 def _occ_oi(sym: str) -> tuple[str | None, dict]:
-    """{(expiration, strike): (call_oi, put_oi)} from the database, or live from OCC for symbols not collected."""
     with db() as conn:
         d = conn.execute("SELECT MAX(date) FROM open_interest WHERE underlying = ?", (sym,)).fetchone()[0]
         if d:
@@ -330,7 +325,6 @@ def symbol(q, key) -> str:
 
 
 def closes(conn, sym: str) -> tuple[dict, str | None]:
-    """{date: adjusted close} for one symbol, and when it was fetched."""
     stored = {r["date"]: r["close"] for r in conn.execute("SELECT date, close FROM daily_bars_adj WHERE symbol = ?", (sym,))}
     if stored:
         return stored, conn.execute("SELECT MAX(fetched_at) FROM daily_bars_adj WHERE symbol = ?", (sym,)).fetchone()[0]
@@ -399,7 +393,6 @@ def api_pair(q):
     sd = math.sqrt(sum((x - mean) ** 2 for x in year) / len(year))
 
     def back(days=None, since=None):
-        """Row at (or just before) a date `days` calendar days ago, or the last row before `since`."""
         target = since or (date.fromisoformat(last["date"]) - timedelta(days=days)).isoformat()
         idx = max(i for i, d in enumerate(dates) if d <= target) if dates[0] <= target else 0
         return series[idx]
@@ -428,7 +421,6 @@ def api_pair(q):
 
 
 def api_save_pair(body):
-    """Add a pair to pairs.json (the spreads collector stores its legs from its next run) or remove one."""
     with _pairs_lock:
         data = json.loads(PAIRS_PATH.read_text())
         if body.get("remove"):
@@ -458,7 +450,6 @@ _lists_lock = threading.Lock()
 
 
 def universe(conn) -> dict[str, dict]:
-    """Symbol -> latest price, change today, and which kinds of data exist for it."""
     out: dict[str, dict] = {}
     for r in rows(conn, """SELECT s.symbol, s.ts, s.price, s.prev_close FROM stock_snapshots s
                            JOIN (SELECT symbol, MAX(run_id) r FROM stock_snapshots GROUP BY symbol) l
@@ -489,9 +480,6 @@ def api_watchlists(q):
 
 
 def api_save_watchlists(body):
-    """One edit per call: {"action": "create", "name"}, {"action": "rename", "id", "name"},
-    {"action": "delete", "id"}, {"action": "add" | "remove", "id", "symbol"}. Lists keep a stable id
-    (from the first name) so renaming doesn't break anything that refers to them later."""
     action = body.get("action")
     name = str(body.get("name") or "").strip()[:40]
     with _lists_lock:
@@ -600,7 +588,6 @@ def _gamma_group(e: dict) -> str:
 
 
 def _gamma_scorecard(events: list[dict]) -> dict:
-    """For each kind of breakout and each checkpoint: how many were graded, how many held, average move."""
     out = {}
     for mode in ("live", "replay"):
         table = {}
@@ -683,8 +670,6 @@ def api_politics(q):
 
 
 def politics_engine() -> bytes:
-    """The game's simulation, wrapped so its helper names stay out of the page's global scope.
-    The file ends by filling in module.exports, which is how the Python tests load it too."""
     source = (PROJECT / "politics" / "game_engine.js").read_text(encoding="utf-8")
     return f"const GameEngine = (() => {{ const module = {{}};\n{source}\nreturn module.exports; }})();\n".encode()
 
@@ -716,8 +701,6 @@ def _politics_record() -> dict:
 
 
 def _spx_record(conn, days: int = 120) -> dict:
-    """The S&P move-size model: its newest live prediction, the next scheduled events, and the last
-    `days` predicted ranges against what happened (live where it exists, backtest before that)."""
     if not table_exists(conn, "predictions"):
         return {"ready": False}
     by_day = {}
@@ -763,7 +746,6 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
 
 
 def _fts_query(text: str) -> str:
-    """User words to a safe FTS5 query: each word quoted (no operators), all must match, prefix on the last."""
     words = re.findall(r"[\w'.-]+", text)[:8]
     return " ".join(f'"{w.replace(chr(34), "")}"' for w in words[:-1]) + (f' "{words[-1]}"*' if words else "")
 
@@ -894,8 +876,6 @@ def _ledger_verdict(m: dict) -> str:
 
 
 def _live_tests(conn) -> list[dict]:
-    """One row per thing on a live test: what it's doing now, its record so far, its verdict and
-    what a verdict needs. Reads the same records as the Scorecard tab."""
     out = []
     for e in paper_record.summary(conn).get("strategies", []):
         lp = e["latest_position"]
@@ -979,9 +959,6 @@ VIX_BANDS = [(0, 15, "below 15 (calm)"), (15, 20, "15 to 20"), (20, 30, "20 to 3
 
 
 def _risk() -> dict:
-    """History's base rates for days like today: how often the S&P 500 went on to fall 5% or 10%
-    within the next 21 trading days, by trend (close vs its 200-day average) and VIX band. Every
-    day since 1990 is used, so this describes the past; it isn't a tested prediction model."""
     with db() as conn:
         spx = conn.execute("SELECT date, close FROM index_daily WHERE symbol = 'SPX' ORDER BY date").fetchall()
         vix = dict(conn.execute("SELECT date, close FROM index_daily WHERE symbol = 'VIX'").fetchall())
@@ -1014,8 +991,6 @@ def _risk() -> dict:
 
 
 def _gauges() -> dict:
-    """Economy gauges from collectors/macro_gauges.py: latest readings with enough history to say
-    where each stands. Context only; nothing here times the market."""
     with db() as conn:
         if not table_exists(conn, "macro_series"):
             return {"ready": False}
@@ -1049,8 +1024,6 @@ def _gauges() -> dict:
 
 
 def _priced_in() -> dict:
-    """What markets expect: SPY's options-implied move for coming expirations, and the busiest
-    macro, politics and geopolitics betting markets with their leading outcomes."""
     d = api_option_detail({"symbol": ["SPY"]})
     moves = [{"expiration": e["expiration"], "days": e["days"], "move": e["implied_move"], "iv": e.get("atm_iv")}
              for e in d.get("expirations", []) if e.get("implied_move") and e["days"] >= 1]
@@ -1105,7 +1078,6 @@ SAVINGS_PATH = Path.home() / "MarketData" / "savings" / "paths.json"
 
 
 def api_savings(q):
-    """Monthly return series written by collectors/savings_paths.py; the browser runs the what-ifs."""
     if not SAVINGS_PATH.exists():
         return {"ready": False}
     return {"ready": True, **json.loads(SAVINGS_PATH.read_text())}
@@ -1147,7 +1119,6 @@ def _season_start(d: date) -> date:
 
 
 def _snow_summary(conn, start: str) -> dict[str, dict]:
-    """Per spot: season totals by source and the latest base depths, for the resort list."""
     out: dict[str, dict] = {}
     for r in conn.execute("SELECT spot_id, sum(new_snow_cm), min(date) FROM snow_resort_daily WHERE date >= ? GROUP BY spot_id", (start,)):
         out.setdefault(r[0], {})["resort_total"] = r[1]
@@ -1241,7 +1212,6 @@ def api_snow(q):
 
 
 def api_snow_day(q):
-    """Every forecast made for one spot and day, oldest first: how the forecast changed as the day got closer."""
     spot_id, day = q.get("spot", [""])[0], q.get("date", [""])[0]
     date.fromisoformat(day)
     with db() as conn:
@@ -1254,7 +1224,6 @@ _ots_cache: dict = {}
 
 
 def api_snow_search(q):
-    """Resorts on OnTheSnow matching the text, for the + button (their site map, read once a day)."""
     text = re.sub(r"[^a-z0-9]+", "-", q.get("q", [""])[0].lower()).strip("-")
     if len(text) < 2:
         return {"results": []}
@@ -1269,8 +1238,6 @@ def api_snow_search(q):
 
 
 def api_save_snow_spots(body):
-    """{"action": "add", "ots": "utah/alta-ski-area", "name"} or {"action": "remove", "id"}. Removing a spot
-    hides it; its stored data stays in the database."""
     with _snow_lock:
         spots = load_snow_spots()
         if body.get("action") == "add":

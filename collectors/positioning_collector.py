@@ -1,18 +1,17 @@
-"""Market-wide positioning: S&P 500 dealer gamma (SqueezeMetrics) and futures positioning (CFTC).
-
-Index-level context, not single-stock walls: useful as a regime filter ("is market gamma low?")
-and a dashboard backdrop. Both sources are free and carry their full history, so every run
-re-reads recent history and upserts; the first run loads everything.
-
-  market_gamma   SqueezeMetrics daily S&P 500 GEX and DIX, May 2011 onward. A row for date D
-                 is computed after D's close, so a backtest trading on day D should use D-1.
-  cftc_tff       CFTC Traders in Financial Futures, weekly. Positions are as of Tuesday
-                 (report_date) and published the following Friday afternoon (available_date);
-                 a backtest must not use a row before its available_date.
-  cftc_net       View: net long positions and % of open interest per trader group.
-
-Usage: python positioning_collector.py      (run by launchd as job "positioning", see install.sh)
-"""
+# Market-wide positioning: S&P 500 dealer gamma (SqueezeMetrics) and futures positioning (CFTC).
+#
+# Index-level context, not single-stock walls: useful as a regime filter ("is market gamma low?")
+# and a dashboard backdrop. Both sources are free and carry their full history, so every run
+# re-reads recent history and upserts; the first run loads everything.
+#
+#   market_gamma   SqueezeMetrics daily S&P 500 GEX and DIX, May 2011 onward. A row for date D
+#                  is computed after D's close, so a backtest trading on day D should use D-1.
+#   cftc_tff       CFTC Traders in Financial Futures, weekly. Positions are as of Tuesday
+#                  (report_date) and published the following Friday afternoon (available_date);
+#                  a backtest must not use a row before its available_date.
+#   cftc_net       View: net long positions and % of open interest per trader group.
+#
+# Usage: python positioning_collector.py      (run by launchd as job "positioning", see install.sh)
 
 from __future__ import annotations
 

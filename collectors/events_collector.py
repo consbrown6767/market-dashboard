@@ -1,19 +1,18 @@
-"""Polymarket event tracking for the Events tab.
-
-Borrowed from polymarket-bot-v2's ingestion layer (Gamma paging, outcome/price parsing,
-negRisk end dates, deterministic volume/liquidity filters). Its LLM agent chain, signal,
-sizing and trading layers are intentionally not used: this only records what markets price.
-
-Every run (hourly, all week: Polymarket trades around the clock):
-  1. Page through active events from the Gamma API, highest 24h volume first.
-  2. Keep events with real activity (24h volume >= MIN_EVENT_VOLUME_24H or liquidity >=
-     MIN_EVENT_LIQUIDITY), and within them markets that are open with some liquidity.
-  3. Classify each event into a dashboard group from its Polymarket tags (deterministic map).
-     Sports / culture ("other") keeps only the top OTHER_EVENT_LIMIT events by 24h volume.
-  4. Upsert events and markets; append one price snapshot per market.
-
-Tables: poly_events, poly_markets, poly_snapshots (see SCHEMA). Usage: python events_collector.py
-"""
+# Polymarket event tracking for the Events tab.
+#
+# Borrowed from polymarket-bot-v2's ingestion layer (Gamma paging, outcome/price parsing,
+# negRisk end dates, deterministic volume/liquidity filters). Its LLM agent chain, signal,
+# sizing and trading layers are intentionally not used: this only records what markets price.
+#
+# Every run (hourly, all week: Polymarket trades around the clock):
+#   1. Page through active events from the Gamma API, highest 24h volume first.
+#   2. Keep events with real activity (24h volume >= MIN_EVENT_VOLUME_24H or liquidity >=
+#      MIN_EVENT_LIQUIDITY), and within them markets that are open with some liquidity.
+#   3. Classify each event into a dashboard group from its Polymarket tags (deterministic map).
+#      Sports / culture ("other") keeps only the top OTHER_EVENT_LIMIT events by 24h volume.
+#   4. Upsert events and markets; append one price snapshot per market.
+#
+# Tables: poly_events, poly_markets, poly_snapshots (see SCHEMA). Usage: python events_collector.py
 
 from __future__ import annotations
 
@@ -78,7 +77,7 @@ def num(x):
 
 
 def json_list(raw) -> list:
-    """Gamma returns some lists as JSON strings ('["Yes", "No"]')."""
+    """Gamma sends some lists as JSON strings."""
     if isinstance(raw, list):
         return raw
     if isinstance(raw, str) and raw.startswith("["):

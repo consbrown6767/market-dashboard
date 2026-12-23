@@ -1,4 +1,4 @@
-"""Checks that the dashboard's JavaScript simulation agrees with the Python model."""
+# Checks that the dashboard's JavaScript simulation agrees with the Python model.
 
 import json
 import shutil

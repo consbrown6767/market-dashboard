@@ -1,4 +1,4 @@
-"""Tests for forecasts.py, using made-up forecasts in a temporary folder."""
+# Tests for forecasts.py, using made-up forecasts in a temporary folder.
 
 import json
 import tempfile

@@ -1,12 +1,11 @@
-"""Ships passing the world's 28 shipping chokepoints (Hormuz, Bab el-Mandeb, Suez, ...), daily.
-
-Source: IMF PortWatch (free, no key), built from ship-tracking (AIS) signals. One row per
-chokepoint per day: ships by type and their carrying capacity (deadweight tonnes). PortWatch
-publishes with a lag of a few days and revises recent days, so each run re-reads the last
-REFRESH_DAYS and overwrites them. The first run backfills everything from 2019 (~80,000 rows, ~6 MB).
-
-Table: chokepoint_daily (see SCHEMA). Usage: python shipping_collector.py [backfill]
-"""
+# Ships passing the world's 28 shipping chokepoints (Hormuz, Bab el-Mandeb, Suez, ...), daily.
+#
+# Source: IMF PortWatch (free, no key), built from ship-tracking (AIS) signals. One row per
+# chokepoint per day: ships by type and their carrying capacity (deadweight tonnes). PortWatch
+# publishes with a lag of a few days and revises recent days, so each run re-reads the last
+# REFRESH_DAYS and overwrites them. The first run backfills everything from 2019 (~80,000 rows, ~6 MB).
+#
+# Table: chokepoint_daily (see SCHEMA). Usage: python shipping_collector.py [backfill]
 
 from __future__ import annotations
 

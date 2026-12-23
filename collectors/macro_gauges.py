@@ -1,13 +1,12 @@
-"""Economy gauges for the Today tab: a handful of FRED series, refreshed once a day into
-`macro_series` (source "fred-gauges"). Context for big decisions, not a market-timing signal
-(macro timing failed its test: docs/macro-timing/).
-
-Series: T10Y3M (10-year minus 3-month Treasury yield), SAHMREALTIME (Sahm recession rule, as first
-published), UNRATE (unemployment), ICSA (weekly jobless claims), CPIAUCSL and CPILFESL (consumer
-prices, all items and core), DFF (Fed funds rate), BAMLH0A0HYM2 (junk-bond yield spread).
-
-    macro_gauges.py          # refresh (job `gauges`, daily)
-"""
+# Economy gauges for the Today tab: a handful of FRED series, refreshed once a day into
+# `macro_series` (source "fred-gauges"). Context for big decisions, not a market-timing signal
+# (macro timing failed its test: docs/macro-timing/).
+#
+# Series: T10Y3M (10-year minus 3-month Treasury yield), SAHMREALTIME (Sahm recession rule, as first
+# published), UNRATE (unemployment), ICSA (weekly jobless claims), CPIAUCSL and CPILFESL (consumer
+# prices, all items and core), DFF (Fed funds rate), BAMLH0A0HYM2 (junk-bond yield spread).
+#
+#     macro_gauges.py          # refresh (job `gauges`, daily)
 
 from __future__ import annotations
 

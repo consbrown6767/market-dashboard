@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""The game log. Each turn is one piece of news or one change in who's in the race.
-
-Write the multiplier BEFORE looking at how markets moved, so your judgment stays independent.
-A multiplier of 1.3 means "this news is 1.3 times more likely if this person ends up winning."
-It's applied to the candidate's strength, so it moves their odds roughly, not exactly, by that factor.
-
-Usage:
-  python3 turns.py add --headline "Newsom forms exploratory committee" --source https://... \\
-                       --status gavin-newsom=running --multiplier jon-ossoff=1.2 --env 0.5
-  python3 turns.py list
-
-Statuses: running (chance of running becomes 100%), out (chance becomes 0%).
---env moves the national environment, in points toward Democrats.
-"""
+# The game log. Each turn is one piece of news or one change in who's in the race.
+#
+# Write the multiplier BEFORE looking at how markets moved, so your judgment stays independent.
+# A multiplier of 1.3 means "this news is 1.3 times more likely if this person ends up winning."
+# It's applied to the candidate's strength, so it moves their odds roughly, not exactly, by that factor.
+#
+# Usage:
+#   python3 turns.py add --headline "Newsom forms exploratory committee" --source https://... \
+#                        --status gavin-newsom=running --multiplier jon-ossoff=1.2 --env 0.5
+#   python3 turns.py list
+#
+# Statuses: running (chance of running becomes 100%), out (chance becomes 0%).
+# --env moves the national environment, in points toward Democrats.
 
 from __future__ import annotations
 
@@ -50,7 +49,6 @@ def check_changes(game: Game, multipliers: dict, statuses: dict) -> None:
 
 
 def apply_turns(game: Game, turns: list) -> Game:
-    """The game as it stands after every logged turn."""
     for turn in turns:
         changes = turn["changes"]
         p_run = {name: 1.0 if status == "running" else 0.0 for name, status in changes["statuses"].items()}
@@ -64,7 +62,6 @@ def current_game(path: Path = TURNS) -> Game:
 
 
 def odds_summary(tables: dict) -> dict:
-    """Compact numbers to store with a turn, for the odds-by-turn chart."""
     return {market: {name: {k: round(row[k], 4) for k in ("raw", "market", "blend")} for name, row in table.items()}
             for market, table in tables.items()}
 

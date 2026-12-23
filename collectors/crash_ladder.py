@@ -1,9 +1,8 @@
-"""Megacap crash ladder: when a $500B+ stock falls 25% in 30 days, buy a ladder of at-the-money calls
-(1, 2, 3, 6 months), sell all when the stock is 15% above entry. Plan: docs/megacap-crash-ladder/PLAN.md.
-Calls are priced with Black-Scholes at the stock's own at-the-money implied volatility (see the plan).
-
-    crash_ladder.py run
-"""
+# Megacap crash ladder: when a $500B+ stock falls 25% in 30 days, buy a ladder of at-the-money calls
+# (1, 2, 3, 6 months), sell all when the stock is 15% above entry. Plan: docs/megacap-crash-ladder/PLAN.md.
+# Calls are priced with Black-Scholes at the stock's own at-the-money implied volatility (see the plan).
+#
+#     crash_ladder.py run
 
 from __future__ import annotations
 
@@ -55,7 +54,6 @@ def load():
 
 
 def real_price(db, sym: str, day: pd.Timestamp, strike_hint: float, target_days: int):
-    """Real traded call price nearest to the modelled 1-month leg, for the check."""
     r = pd.read_sql("""SELECT expiration, strike, vwap FROM option_bars_daily WHERE underlying=? AND date=? AND type='call'
                        AND vwap > 0""", db, params=(sym, day.strftime("%Y-%m-%d")))
     if r.empty:
@@ -147,7 +145,7 @@ def trade(db, s, i, days, adj, raw, iv) -> dict:
 
 if __name__ == "__main__":
     if sys.argv[1:] != ["run"]:
-        raise SystemExit(__doc__)
+        raise SystemExit("usage:\n  crash_ladder.py run")
     r = run()
     print(json.dumps({k: v for k, v in r.items() if k != "cases"}, indent=1, default=str))
     print(pd.DataFrame(r["cases"]).drop(columns=["exit_date_ts"], errors="ignore").to_string())

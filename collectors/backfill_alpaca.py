@@ -1,23 +1,22 @@
-"""One-off backfill: daily option bars from Alpaca, Feb 2024 to today, into ~/MarketData/options.db.
-
-Scope (keeps it to the part of the chain where walls and setups form):
-  - expirations: the last expiration of each week (the Friday weekly/monthly, or Thursday when
-    Friday is a holiday); SPY/QQQ daily expirations are skipped
-  - window: the 45 calendar days before each expiration (and on/after 2024-02-01)
-  - strikes: within 10% of the stock's range during that window (raw, unadjusted prices, so
-    pre-split strikes such as NVDA's $880 in early 2024 line up)
-  - standard contracts only (root == underlying; split-adjusted roots like 1NVDA skipped)
-
-What the bars are: open/high/low/close/volume/VWAP/trade count of actual trades that day. A
-contract that didn't trade on a day has no bar. No bid/ask, IV, greeks or open interest: Alpaca
-doesn't provide those historically. Prices come from the free "indicative" feed.
-
-Resumable: finished (symbol, expiration) pairs are recorded in backfill_progress, so re-running
-continues where it stopped.
-
-Usage: python backfill_alpaca.py [SYMBOL ...]        (default: whole watchlist)
-       python backfill_alpaca.py --dry-run [SYMBOL ...]
-"""
+# One-off backfill: daily option bars from Alpaca, Feb 2024 to today, into ~/MarketData/options.db.
+#
+# Scope (keeps it to the part of the chain where walls and setups form):
+#   - expirations: the last expiration of each week (the Friday weekly/monthly, or Thursday when
+#     Friday is a holiday); SPY/QQQ daily expirations are skipped
+#   - window: the 45 calendar days before each expiration (and on/after 2024-02-01)
+#   - strikes: within 10% of the stock's range during that window (raw, unadjusted prices, so
+#     pre-split strikes such as NVDA's $880 in early 2024 line up)
+#   - standard contracts only (root == underlying; split-adjusted roots like 1NVDA skipped)
+#
+# What the bars are: open/high/low/close/volume/VWAP/trade count of actual trades that day. A
+# contract that didn't trade on a day has no bar. No bid/ask, IV, greeks or open interest: Alpaca
+# doesn't provide those historically. Prices come from the free "indicative" feed.
+#
+# Resumable: finished (symbol, expiration) pairs are recorded in backfill_progress, so re-running
+# continues where it stopped.
+#
+# Usage: python backfill_alpaca.py [SYMBOL ...]        (default: whole watchlist)
+#        python backfill_alpaca.py --dry-run [SYMBOL ...]
 
 from __future__ import annotations
 
@@ -54,7 +53,6 @@ _last_call = 0.0
 
 
 def call(base, path, keys, **params):
-    """Alpaca's free plan allows 200 requests a minute; stay a little under it."""
     global _last_call
     wait = 0.32 - (time.monotonic() - _last_call)
     if wait > 0:
@@ -64,7 +62,6 @@ def call(base, path, keys, **params):
 
 
 def stock_bars(db, keys, sym: str) -> dict[str, tuple[float, float]]:
-    """Raw daily bars for the underlying; returns {date: (low, high)}."""
     rows, token = [], None
     while True:
         b = call(ALPACA_DATA, "/v2/stocks/bars", keys, symbols=sym, timeframe="1Day", feed="sip",
@@ -81,7 +78,6 @@ def stock_bars(db, keys, sym: str) -> dict[str, tuple[float, float]]:
 
 
 def contracts(keys, sym: str) -> dict[str, list[dict]]:
-    """All standard contracts expiring from START to today+WINDOW, grouped by expiration."""
     out: dict[str, list[dict]] = {}
     last = (date.today() + timedelta(days=WINDOW_DAYS)).isoformat()
     for status in ("inactive", "active"):

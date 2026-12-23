@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""When Polymarket and Kalshi disagree, which one moves to close the gap?
-
-Uses data/history/daily.json. For every candidate and day with both prices, take the gap
-(Kalshi minus Polymarket) and see how each venue moved over the next week. If a venue is the one
-that gets corrected, its price moves toward the other. If gaps are noise, they just fade.
-
-Candidates are all counted together and days overlap, so the samples aren't independent. Read
-this as a rough description of the past year, not a tested trading signal.
-
-Usage: python3 venue_check.py
-"""
+# When Polymarket and Kalshi disagree, which one moves to close the gap?
+#
+# Uses data/history/daily.json. For every candidate and day with both prices, take the gap
+# (Kalshi minus Polymarket) and see how each venue moved over the next week. If a venue is the one
+# that gets corrected, its price moves toward the other. If gaps are noise, they just fade.
+#
+# Candidates are all counted together and days overlap, so the samples aren't independent. Read
+# this as a rough description of the past year, not a tested trading signal.
+#
+# Usage: python3 venue_check.py
 
 from __future__ import annotations
 
@@ -23,7 +22,6 @@ MIN_GAP = 0.01  # smaller gaps are mostly rounding
 
 
 def paired_days(markets: dict) -> list:
-    """(polymarket today, kalshi today, polymarket later, kalshi later) for each usable day."""
     rows = []
     for people in markets.values():
         for venues in people.values():

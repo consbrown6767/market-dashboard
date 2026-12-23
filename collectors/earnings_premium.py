@@ -1,10 +1,9 @@
-"""Earnings-week premium: hold S&P 500 stocks only around their earnings announcements.
-Plan fixed before any result: docs/earnings-premium/PLAN.md. Write-up: docs/earnings-premium/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  backtest   run the plan; results to ~/MarketData/earnings_premium/backtest-<date>.json
-Uses earnings_dates, daily_bars_adj, shared/sp500_history.json and SPY_ADJ (already stored).
-"""
+# Earnings-week premium: hold S&P 500 stocks only around their earnings announcements.
+# Plan fixed before any result: docs/earnings-premium/PLAN.md. Write-up: docs/earnings-premium/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   backtest   run the plan; results to ~/MarketData/earnings_premium/backtest-<date>.json
+# Uses earnings_dates, daily_bars_adj, shared/sp500_history.json and SPY_ADJ (already stored).
 
 from __future__ import annotations
 
@@ -44,7 +43,6 @@ def load(db):
 
 
 def universe(px: pd.DataFrame, ev: pd.DataFrame) -> pd.DataFrame:
-    """True where the stock was an S&P 500 member that year and has announcement dates."""
     hist = pm.history()
     has = set(ev["symbol"])
     U = pd.DataFrame(False, index=px.index, columns=px.columns)
@@ -56,14 +54,12 @@ def universe(px: pd.DataFrame, ev: pd.DataFrame) -> pd.DataFrame:
 
 
 def reaction_pos(days: pd.DatetimeIndex, d: pd.Timestamp, timing: str) -> int:
-    """Position of the reaction day E in days."""
     if timing == "amc":
         return int(days.searchsorted(d, side="right"))
     return int(days.searchsorted(d, side="left"))
 
 
 def window_mask(days, cols, events, offsets) -> pd.DataFrame:
-    """events: iterable of (symbol, position of the centre day). Marks centre+offset days."""
     M = np.zeros((len(days), len(cols)), bool)
     ci = {c: i for i, c in enumerate(cols)}
     for sym, p in events:
@@ -82,7 +78,7 @@ def actual_events(px, ev):
 
 
 def predicted_events(px, ev):
-    """Date of the same quarter a year earlier + 364 days (needs only past information)."""
+    """Same quarter a year earlier + 364 days: past data only."""
     days = px.index
     out = []
     for sym, g in ev.groupby("symbol"):
@@ -98,7 +94,6 @@ def predicted_events(px, ev):
 
 
 def premium(r: pd.DataFrame, U: pd.DataFrame, W: pd.DataFrame) -> pd.Series:
-    """Daily: mean return of in-window stocks minus mean of the whole universe, days with both."""
     inw = r.where(W & U)
     ew = r.where(U)
     p = inw.mean(axis=1) - ew.mean(axis=1)
@@ -106,8 +101,6 @@ def premium(r: pd.DataFrame, U: pd.DataFrame, W: pd.DataFrame) -> pd.Series:
 
 
 def portfolio(r: pd.DataFrame, H: pd.DataFrame, rf_d: pd.Series, cost: float) -> tuple[pd.Series, float]:
-    """Equal weight in held stocks each day (H = holdings for that day's return). T-bills if none.
-    Returns daily returns after costs and turnover per year (one-way, share of the portfolio)."""
     rr = r.fillna(0.0)
     n = H.sum(axis=1)
     w = H.div(n.replace(0, np.nan), axis=0).fillna(0.0)
@@ -211,7 +204,7 @@ def main() -> int:
     if cmd == "backtest":
         print(json.dumps(job_backtest(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/earnings_premium.py")
         return 1
     return 0
 

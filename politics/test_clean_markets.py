@@ -1,4 +1,4 @@
-"""Tests for clean_markets.py, using small made-up markets."""
+# Tests for clean_markets.py, using small made-up markets.
 
 import json
 import tempfile

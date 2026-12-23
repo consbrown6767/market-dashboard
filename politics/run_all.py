@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Run everything and rebuild outputs/data.json, which the dashboard's Politics tab shows.
-
-Order: current game (ratings + turns) -> simulation -> markets -> blend -> Senate -> what-ifs
--> scorecard -> page. Raw model numbers are computed before any market data is loaded.
-
-Usage: python3 run_all.py          rebuild the page
-       python3 run_all.py --log    also record today's forecasts and raw-vs-market gaps
-
-The background job runs this copy in ~/MarketData/politics (see collectors/politics_job.py).
-"""
+# Run everything and rebuild outputs/data.json, which the dashboard's Politics tab shows.
+#
+# Order: current game (ratings + turns) -> simulation -> markets -> blend -> Senate -> what-ifs
+# -> scorecard -> page. Raw model numbers are computed before any market data is loaded.
+#
+# Usage: python3 run_all.py          rebuild the page
+#        python3 run_all.py --log    also record today's forecasts and raw-vs-market gaps
+#
+# The background job runs this copy in ~/MarketData/politics (see collectors/politics_job.py).
 
 from __future__ import annotations
 
@@ -61,7 +60,6 @@ def implied_rows(raw: dict, views: dict, names: dict) -> list:
 
 
 def price_history(views: dict, tables: dict, names: dict, count: int = 4) -> dict:
-    """Polymarket's hourly win odds for today's market leaders."""
     leaders = sorted((k for k in tables["winner"] if not k.startswith("field")),
                      key=lambda k: -tables["winner"][k]["market"])[:count]
     hours = sorted(views["books"]["polymarket"]["winner"])
@@ -74,7 +72,6 @@ def price_history(views: dict, tables: dict, names: dict, count: int = 4) -> dic
 
 
 def long_view(names: dict, count: int = 4) -> dict:
-    """Daily market odds since 2025 for today's leaders, averaging the venues that have data."""
     data = read_optional(HERE / "data" / "history" / "daily.json").get("markets", {})
     result = {}
     for market, people in data.items():
@@ -106,7 +103,6 @@ def announce_rows(raw: dict, names: dict) -> list:
 
 
 def if_runs_rows(raw: dict, tables: dict, announce: list, names: dict) -> list:
-    """Each side's implied nomination chance if the person runs: nominee odds / chance of running."""
     rows = []
     for row in announce:
         market = "nominee_d" if row["id"] in raw["nominee_d"] else "nominee_r"
@@ -118,7 +114,6 @@ def if_runs_rows(raw: dict, tables: dict, announce: list, names: dict) -> list:
 
 
 def disagreements(tables: dict, seats: dict, markets: dict, names: dict, count: int = 10) -> list:
-    """The biggest gaps between raw and market. This is what the whole tool exists to find."""
     labels = {"winner": "President", "nominee_d": "Dem nominee", "nominee_r": "GOP nominee"}
     rows = [{"name": names.get(k, k), "market": label, "raw": v["raw"], "price": v["market"]}
             for m, label in labels.items() for k, v in tables[m].items() if not k.startswith("field")]
@@ -131,7 +126,6 @@ def disagreements(tables: dict, seats: dict, markets: dict, names: dict, count: 
 
 
 def implied_environment(game, target: float, runs: int = 3000) -> float:
-    """The national mood that would make the raw model match the market on the White House."""
     low, high = -10.0, 10.0
     for _ in range(7):
         middle = (low + high) / 2
@@ -143,7 +137,6 @@ def implied_environment(game, target: float, runs: int = 3000) -> float:
 
 
 def sensitivity(game, base: dict, runs: int = 5000) -> list:
-    """How far single inputs move the Democrats' White House odds."""
     tests = [("National mood 1 point better for Democrats", {"env_shift": 1.0}),
              ("National mood 1 point worse for Democrats", {"env_shift": -1.0}),
              ("Ossoff certain to run", {"p_run": {"jon-ossoff": 1.0}}),
@@ -163,7 +156,6 @@ def senate_gaps(seats: dict, markets: dict) -> None:
 
 
 def make_price_lookup(views: dict):
-    """Market price at a past moment, for checking gaps. Averages the venues that have data."""
     senate_snapshots = cm.read_jsonl(senate.SNAPSHOTS) if senate.SNAPSHOTS.exists() else []
 
     def senate_price(code: str, when: datetime):
@@ -191,7 +183,6 @@ def make_price_lookup(views: dict):
 
 
 def market_movers(views: dict, names: dict, hours_back: int = 24, count: int = 10) -> list:
-    """The biggest Polymarket moves over the last day, to point you at news worth a look."""
     rows = []
     labels = {"winner": "President", "nominee_d": "Dem nominee", "nominee_r": "GOP nominee"}
     for market, label in labels.items():
@@ -314,7 +305,6 @@ def read_optional(path: Path) -> dict:
 
 
 def funnel_rows(raw: dict, names: dict, market: str, count: int = 8) -> list:
-    """How each leading candidate survives each stage of the cycle."""
     leaders = sorted(raw[market], key=raw[market].get, reverse=True)[:count]
     return [{"name": names.get(c, c), "ran": raw["ran"][c], "past_early": raw["stages"][c]["past_early"],
              "past_super": raw["stages"][c]["past_super"], "nominee": raw[market][c], "winner": raw["winner"][c],
@@ -323,7 +313,6 @@ def funnel_rows(raw: dict, names: dict, market: str, count: int = 8) -> list:
 
 
 def game_payload(game, game_worlds: dict | None = None) -> dict:
-    """Everything the page's simulation needs, so its settings can't drift from Python's."""
     names = name_table()
     seat_map = senate.load_map()
     national = seat_map["national_2024_margin"]

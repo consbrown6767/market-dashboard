@@ -1,25 +1,24 @@
-"""A question, not a strategy: what if you'd bought 20%-out-of-the-money NVIDIA calls every day that NVIDIA
-closed 20% or more below its close 20 trading days earlier? Write-up: docs/nvda-otm-calls/README.md.
-
-Rules (fixed before running):
-- Signal: on day d, NVIDIA's split-adjusted close is at least 20% below its close 20 trading days before.
-- Buy on the next trading day, $100 per signal day: the call with the strike closest to 1.2 x the stock price
-  and the expiry closest to 30 days out (25-40 allowed), at that day's average traded price plus 3%
-  (far-from-the-money options cost more to trade).
-- Hold to expiry. Value at expiry = stock price minus strike, or zero (adjusted for the June 2024 split).
-- Calls not yet expired are valued at their latest daily traded price (Alpaca), minus 3%.
-Real traded prices only: option_bars_daily (Feb 2024 to Nov 17 2026), then Alpaca's daily option bars fetched
-live for the days after (contract list from alpaca_contracts). Nothing fetched is stored.
-
-    nvda_otm_calls.py               # hold to expiry
-    nvda_otm_calls.py --bracket 0.2 # sell when the call is 20% up or 20% down (owner's follow-up)
-
-Bracket version: from the day after buying, each day's option high/low is checked against +/-20% of the price
-paid before costs. A take-profit fills at the target (or the open, if it opened above); a stop fills at the stop
-(or the open, if it opened below). If both are touched on the same day, the stop is assumed to come first
-(the cautious choice, since daily bars don't show the order). 3% cost on the sale. Untouched calls are held to
-expiry as before.
-"""
+# A question, not a strategy: what if you'd bought 20%-out-of-the-money NVIDIA calls every day that NVIDIA
+# closed 20% or more below its close 20 trading days earlier? Write-up: docs/nvda-otm-calls/README.md.
+#
+# Rules (fixed before running):
+# - Signal: on day d, NVIDIA's split-adjusted close is at least 20% below its close 20 trading days before.
+# - Buy on the next trading day, $100 per signal day: the call with the strike closest to 1.2 x the stock price
+#   and the expiry closest to 30 days out (25-40 allowed), at that day's average traded price plus 3%
+#   (far-from-the-money options cost more to trade).
+# - Hold to expiry. Value at expiry = stock price minus strike, or zero (adjusted for the June 2024 split).
+# - Calls not yet expired are valued at their latest daily traded price (Alpaca), minus 3%.
+# Real traded prices only: option_bars_daily (Feb 2024 to Nov 17 2026), then Alpaca's daily option bars fetched
+# live for the days after (contract list from alpaca_contracts). Nothing fetched is stored.
+#
+#     nvda_otm_calls.py               # hold to expiry
+#     nvda_otm_calls.py --bracket 0.2 # sell when the call is 20% up or 20% down (owner's follow-up)
+#
+# Bracket version: from the day after buying, each day's option high/low is checked against +/-20% of the price
+# paid before costs. A take-profit fills at the target (or the open, if it opened above); a stop fills at the stop
+# (or the open, if it opened below). If both are touched on the same day, the stop is assumed to come first
+# (the cautious choice, since daily bars don't show the order). 3% cost on the sale. Untouched calls are held to
+# expiry as before.
 
 from __future__ import annotations
 
@@ -43,7 +42,6 @@ _ohlc: dict[str, dict[str, tuple]] = {}
 
 
 def live_bars(symbols: list[str], start: str) -> dict[str, dict[str, float]]:
-    """Daily option bars from Alpaca (not stored): {contract: {date: vwap or close}}. Keeps open/high/low too."""
     keys, out = load_keys(), {}
     for i in range(0, len(symbols), 50):
         b = alpaca(ALPACA_DATA, "/v1beta1/options/bars", keys, symbols=",".join(symbols[i:i + 50]), timeframe="1Day", start=start, limit=10000)
@@ -54,7 +52,6 @@ def live_bars(symbols: list[str], start: str) -> dict[str, dict[str, float]]:
 
 
 def daily_ohlc(db, contract: str, after: str, opt_last: str) -> list[tuple]:
-    """(date, open, high, low) for each day after `after`: stored history, then fetched live."""
     rows = db.execute("SELECT date, open, high, low FROM option_bars_daily WHERE symbol=? AND date>? ORDER BY date",
                       (contract, after)).fetchall()
     if not _ohlc.get(contract):

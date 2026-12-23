@@ -1,12 +1,11 @@
-"""Macro timing model: each month, predict next month's stock premium from 14 economic indicators
-(Goyal & Welch 2008), average the predictions (Rapach, Strauss & Zhou 2010), never below zero
-(Campbell & Thompson 2008), and size the stock holding by it. Plan fixed before any result:
-docs/macro-timing/PLAN.md. Write-up: docs/macro-timing/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       Goyal's monthly predictor file (1871-2025) into gw_monthly
-  backtest   run the plan; results to ~/MarketData/macro_timing/backtest-<date>.json
-"""
+# Macro timing model: each month, predict next month's stock premium from 14 economic indicators
+# (Goyal & Welch 2008), average the predictions (Rapach, Strauss & Zhou 2010), never below zero
+# (Campbell & Thompson 2008), and size the stock holding by it. Plan fixed before any result:
+# docs/macro-timing/PLAN.md. Write-up: docs/macro-timing/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       Goyal's monthly predictor file (1871-2025) into gw_monthly
+#   backtest   run the plan; results to ~/MarketData/macro_timing/backtest-<date>.json
 
 from __future__ import annotations
 
@@ -241,7 +240,7 @@ def main() -> int:
     elif cmd == "backtest":
         print(json.dumps(job_backtest(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/macro_timing.py")
         return 1
     return 0
 

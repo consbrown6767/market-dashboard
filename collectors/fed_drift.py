@@ -1,10 +1,9 @@
-"""Fed-day drift (Lucca & Moench) and the Fed cycle (Cieslak, Morse & Vissing-Jorgensen) on SPY.
-Plan fixed before any result: docs/fed-drift/PLAN.md. Write-up: docs/fed-drift/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  backtest   run the plan; results to ~/MarketData/fed_drift/backtest-<date>.json
-Uses econ_calendar (fomc), SPY_ADJ in index_daily, and Alpaca SPY minute bars (fetched live, not stored).
-"""
+# Fed-day drift (Lucca & Moench) and the Fed cycle (Cieslak, Morse & Vissing-Jorgensen) on SPY.
+# Plan fixed before any result: docs/fed-drift/PLAN.md. Write-up: docs/fed-drift/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   backtest   run the plan; results to ~/MarketData/fed_drift/backtest-<date>.json
+# Uses econ_calendar (fomc), SPY_ADJ in index_daily, and Alpaca SPY minute bars (fetched live, not stored).
 
 from __future__ import annotations
 
@@ -68,7 +67,6 @@ def frame(db) -> pd.DataFrame:
 
 
 def hold(df: pd.DataFrame, on: pd.Series, cost: float) -> pd.Series:
-    """Daily returns: SPY when on (decided in advance), T-bill otherwise, cost on each switch."""
     on = on.astype(float)
     sw = on.diff().abs().fillna(on.iloc[0])
     return df["rf"] + on * (df["r"] - df["rf"]) - cost * sw
@@ -92,7 +90,6 @@ def drift_test(df, a, z) -> dict:
 
 
 def intraday(db) -> dict:
-    """2 pm day -1 to 1:59 pm day 0, SPY minute bars (Alpaca, SIP, adjusted), 2016-2026."""
     keys = load_keys()
     df = frame(db)
     days = df.index
@@ -165,7 +162,7 @@ def main() -> int:
         r["intraday_2pm_2016_2026"].pop("each")
         print(json.dumps(r, indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/fed_drift.py")
         return 1
     return 0
 

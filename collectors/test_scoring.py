@@ -1,4 +1,4 @@
-"""Tests for scoring.py. Run: python3 -m unittest test_scoring"""
+# Tests for scoring.py. Run: python3 -m unittest test_scoring
 
 import itertools
 import unittest

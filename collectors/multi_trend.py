@@ -1,11 +1,10 @@
-"""Trend across many markets: Faber's five-asset trend rule (long-only) and Moskowitz-Ooi-Pedersen time-series
-momentum (long/short), on real funds. Plan fixed before any result: docs/multi-trend/PLAN.md. Write-up:
-docs/multi-trend/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       dividend-adjusted daily closes of SPY, EFA, IEF, VNQ, DBC from Yahoo into index_daily (<SYM>_ADJ)
-  backtest   run the plan; results to ~/MarketData/multi_trend/backtest-<date>.json
-"""
+# Trend across many markets: Faber's five-asset trend rule (long-only) and Moskowitz-Ooi-Pedersen time-series
+# momentum (long/short), on real funds. Plan fixed before any result: docs/multi-trend/PLAN.md. Write-up:
+# docs/multi-trend/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       dividend-adjusted daily closes of SPY, EFA, IEF, VNQ, DBC from Yahoo into index_daily (<SYM>_ADJ)
+#   backtest   run the plan; results to ~/MarketData/multi_trend/backtest-<date>.json
 
 from __future__ import annotations
 
@@ -61,8 +60,7 @@ def daily_rf(db, index) -> pd.Series:
 
 
 def simulate(px: pd.DataFrame, rf: pd.Series, targets: dict, fee: float = 0.0) -> pd.Series:
-    """targets: {month-end date: pd.Series of signed weights}. New weights take effect at the next day's
-    close. Notionals drift with prices between rebalances; cash earns the T-bill. Returns daily returns."""
+    """New weights take effect at the next day's close."""
     r = px.pct_change()
     days = px.index
     eff = {}
@@ -138,7 +136,6 @@ def window(s, a, z=None):
 
 
 def long_check(db) -> dict:
-    """1994-2026 on French data: US stocks, Developed ex US stocks, 10-year Treasury (from yields). Monthly."""
     _, us = cs.market(db, "us")
     _, intl = cs.market(db, "dev_ex_us")
     df = pd.DataFrame({"us": us["R"], "intl": intl["R"], "bond": rb.bond_returns(db), "rf": us["rf"]}).dropna()
@@ -231,7 +228,7 @@ def main() -> int:
     elif cmd == "backtest":
         print(json.dumps(job_backtest(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/multi_trend.py")
         return 1
     return 0
 

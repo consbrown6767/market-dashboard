@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Save one Polymarket snapshot straight from its public API, into data/live/.
-
-This keeps prices fresh without touching Market Dashboard. Rows match the format of
-data/dev/, so clean_markets.py can read both. Placeholder slots such as "Person AI" are
-inactive, so they're skipped. So is one stale inactive listing priced at 49%.
-
-Usage: python3 snapshot_polymarket.py           main markets
-       python3 snapshot_polymarket.py states    state-by-state presidential markets
-"""
+# Save one Polymarket snapshot straight from its public API, into data/live/.
+#
+# This keeps prices fresh without touching Market Dashboard. Rows match the format of
+# data/dev/, so clean_markets.py can read both. Placeholder slots such as "Person AI" are
+# inactive, so they're skipped. So is one stale inactive listing priced at 49%.
+#
+# Usage: python3 snapshot_polymarket.py           main markets
+#        python3 snapshot_polymarket.py states    state-by-state presidential markets
 
 from __future__ import annotations
 
@@ -88,7 +87,6 @@ def snapshot(out: Path = OUT, fetch=fetch_event) -> dict:
 
 
 def state_price(event: dict) -> dict | None:
-    """The Democratic price in one state's market, or None if it has no usable quote."""
     for m in event["markets"]:
         if m.get("active") and not m.get("closed") and m["groupItemTitle"].lower().startswith("dem"):
             bid, ask = number(m.get("bestBid")), number(m.get("bestAsk"))

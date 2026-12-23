@@ -1,11 +1,10 @@
-"""Build docs/INDEX.md (every study, its state and verdict) and check the Research list against the docs folders.
-
-    python3 _tools/study_index.py           # write docs/INDEX.md and print any problems
-    python3 _tools/study_index.py --check   # print problems only; exit 1 if there are any
-
-A study's state comes from the "Status:" line of its README.md or PLAN.md (studies since 2026-12-05), else from
-its entry in shared/research.json, else from which files exist. Standard library only; reads files, nothing else.
-"""
+# Build docs/INDEX.md (every study, its state and verdict) and check the Research list against the docs folders.
+#
+#     python3 _tools/study_index.py           # write docs/INDEX.md and print any problems
+#     python3 _tools/study_index.py --check   # print problems only; exit 1 if there are any
+#
+# A study's state comes from the "Status:" line of its README.md or PLAN.md (studies since 2026-12-05), else from
+# its entry in shared/research.json, else from which files exist. Standard library only; reads files, nothing else.
 
 from __future__ import annotations
 

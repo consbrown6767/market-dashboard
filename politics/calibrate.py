@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""Check the Senate model's settings against real 2022 and 2024 races.
-
-For each race: how far did the result land from what state lean plus the national environment
-predicted? The spread of those misses is what SEAT_NOISE should be. Incumbents' average
-overperformance is the typical `edge`.
-
-Data: history_senate.csv, extracted from Wikipedia. Races without a normal D-vs-R contest
-(Alaska and Utah in 2022, Maine, Nebraska and Vermont in 2024) are left out. The 2022 check uses
-2024 state leans, which is an approximation.
-
-It also checks how often early primary poll leaders won, against what the model gives today's
-leaders. history_primaries.csv is from memory: "early leader" means roughly two years out, and
-some of those calls are debatable, so treat the rate as a rough base rate.
-
-Usage: python3 calibrate.py
-"""
+# Check the Senate model's settings against real 2022 and 2024 races.
+#
+# For each race: how far did the result land from what state lean plus the national environment
+# predicted? The spread of those misses is what SEAT_NOISE should be. Incumbents' average
+# overperformance is the typical `edge`.
+#
+# Data: history_senate.csv, extracted from Wikipedia. Races without a normal D-vs-R contest
+# (Alaska and Utah in 2022, Maine, Nebraska and Vermont in 2024) are left out. The 2022 check uses
+# 2024 state leans, which is an approximation.
+#
+# It also checks how often early primary poll leaders won, against what the model gives today's
+# leaders. history_primaries.csv is from memory: "early leader" means roughly two years out, and
+# some of those calls are debatable, so treat the rate as a rough base rate.
+#
+# Usage: python3 calibrate.py
 
 from __future__ import annotations
 

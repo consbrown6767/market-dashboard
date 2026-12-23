@@ -1,19 +1,18 @@
-"""Fear-spike study: what happened to the S&P 500 after days like 2026-11-05.
-
-  spike      the VIX closes >= 30% above the day before AND above the 3-month VIX (near-term fear
-             higher than longer-term fear). Only the first day of an episode counts: a spike within
-             20 trading days of the previous one is skipped.
-  measured   SPY over the next 5 / 20 / 60 trading days, from the spike day's close, against the
-             same horizons from every day since 2007 (the baseline).
-  splits     credit = HYG / IEF (junk bonds vs Treasuries). "Beforehand" (its last 20 days) and
-             "VIX back to normal within 5 days" are known in real time; "credit in the next 5 days"
-             is hindsight and labelled so: it explains outcomes, it can't be traded on the day.
-
-Data: Yahoo daily history (dividend-adjusted closes), fetched fresh on every run and not stored.
-Starts 2007-05 (HYG and the 3-month VIX begin then). Small sample (~20 spikes): read it as clues.
-
-Usage: ~/MarketData/.venv/bin/python research/fear_spikes.py
-"""
+# Fear-spike study: what happened to the S&P 500 after days like 2026-11-05.
+#
+#   spike      the VIX closes >= 30% above the day before AND above the 3-month VIX (near-term fear
+#              higher than longer-term fear). Only the first day of an episode counts: a spike within
+#              20 trading days of the previous one is skipped.
+#   measured   SPY over the next 5 / 20 / 60 trading days, from the spike day's close, against the
+#              same horizons from every day since 2007 (the baseline).
+#   splits     credit = HYG / IEF (junk bonds vs Treasuries). "Beforehand" (its last 20 days) and
+#              "VIX back to normal within 5 days" are known in real time; "credit in the next 5 days"
+#              is hindsight and labelled so: it explains outcomes, it can't be traded on the day.
+#
+# Data: Yahoo daily history (dividend-adjusted closes), fetched fresh on every run and not stored.
+# Starts 2007-05 (HYG and the 3-month VIX begin then). Small sample (~20 spikes): read it as clues.
+#
+# Usage: ~/MarketData/.venv/bin/python research/fear_spikes.py
 
 from __future__ import annotations
 

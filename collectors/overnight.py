@@ -1,11 +1,10 @@
-"""Overnight-only investing: hold SPY (and QQQ, IWM) from each close to the next open, cash during the day.
-Plan fixed before any result: docs/overnight/PLAN.md. Write-up: docs/overnight/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       Yahoo daily open/close (split-adjusted, not dividend-adjusted) into index_daily as <SYM>_RAW,
-             and dividends into dividends (source yahoo; existing Alpaca rows kept)
-  backtest   run the plan; results to ~/MarketData/overnight/backtest-<date>.json
-"""
+# Overnight-only investing: hold SPY (and QQQ, IWM) from each close to the next open, cash during the day.
+# Plan fixed before any result: docs/overnight/PLAN.md. Write-up: docs/overnight/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       Yahoo daily open/close (split-adjusted, not dividend-adjusted) into index_daily as <SYM>_RAW,
+#              and dividends into dividends (source yahoo; existing Alpaca rows kept)
+#   backtest   run the plan; results to ~/MarketData/overnight/backtest-<date>.json
 
 from __future__ import annotations
 
@@ -75,7 +74,6 @@ def run(p: pd.DataFrame, cost: float) -> dict:
 
 
 def break_even(p: pd.DataFrame, a: str) -> float:
-    """Cost per trade at which overnight ends with the same money as buy and hold."""
     s = p.loc[a:]
     target = float(np.log1p(s["hold"]).sum())
     gross = float(np.log1p(s["night"]).sum())
@@ -135,7 +133,7 @@ def main() -> int:
     elif cmd == "backtest":
         print(json.dumps(job_backtest(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/overnight.py")
         return 1
     return 0
 

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""A simple House model, so the whole federal ballot can be compared with Kalshi's POWER-28.
-
-This does not simulate 435 districts. It turns the national vote into seats with a straight
-line: Democrats get SEATS_PER_POINT more seats for each point above the margin they need for a
-majority. The House vote follows the environment, pulled partway toward the presidential result.
-
-Usage: run through run_all.py.
-"""
+# A simple House model, so the whole federal ballot can be compared with Kalshi's POWER-28.
+#
+# This does not simulate 435 districts. It turns the national vote into seats with a straight
+# line: Democrats get SEATS_PER_POINT more seats for each point above the margin they need for a
+# majority. The House vote follows the environment, pulled partway toward the presidential result.
+#
+# Usage: run through run_all.py.
 
 from __future__ import annotations
 
@@ -38,8 +37,6 @@ def dem_seats(rng: random.Random, environment: float, margin: float, shift: floa
 
 
 def simulate_house(draws: list, senate_control: list, seed: int = SEED, shift: float = 0.0) -> dict:
-    """draws: (environment, margin, dem_president) per race. senate_control: True per race if Democratic.
-    shift adds points to the House vote. Only the market and weighted worlds use it."""
     rng = random.Random(seed + 2)
     outcomes, seats_total, dem_house = Counter(), 0, 0
     for (environment, margin, dem_president), dem_senate in zip(draws, senate_control):

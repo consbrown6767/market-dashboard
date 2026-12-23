@@ -1,38 +1,37 @@
-"""Snow tab collector: forecasts, measured snow, resort reports and temperatures for each ski spot.
-
-Spots are listed in shared/snow_spots.json (read in place; the Snow tab's + button adds to it). For each
-spot this job keeps:
-
-  Forecasts      Open-Meteo, at the resort's mid-mountain elevation. Live runs are stored every ~6 hours
-                 (models best_match and ecmwf_ifs025, 16 days ahead) and never overwritten, so the history of
-                 what was forecast for any day is kept. The first run for a spot backfills the season from
-                 Open-Meteo's archive of past forecasts (best_match only, 0-7 days ahead).
-  Measured       The nearest suitable station of each kind, chosen automatically (overrides in the JSON):
-                   snotel    US West and Alaska (NRCS): hourly snow depth, water content, temperature
-                   bcasws    British Columbia snow stations (BC River Forecast Centre): hourly, same three
-                   cocorahs  US volunteer observers: measured new snow and depth each morning (usually in a
-                             town, below the mountain)
-                   eccc      Environment Canada climate stations: daily high/low, snow on ground, snowfall
-  Resort report  OnTheSnow's copy of the resort's own report: new snow per day, base/mid/summit depth.
-  snow-forecast  snow-forecast.com's 6-day forecast at the top, middle and bottom of each resort (their own
-                 model), read about every 6 hours and stored only when they issue a new one (models
-                 snowforecast_top / _mid / _bot, stamped with their issue time). Their pages give snow, rain and
-                 temperatures for three periods a day (AM, PM, night); a ski day D is the three periods of D-1.
-                 Page names are in snow_spots.json ("sf"); for a resort added from the tab, the job matches
-                 the name from their site map. Their terms allow downloading for personal reference.
-
-Every value is filed under a "ski day" D: the snow is what fell in the 24 hours up to 7 am on D (what you ski
-that morning, like a resort report), the day high is 9 am-4 pm on D, the night low is 4 pm the day before to
-9 am on D. Stored in metric (cm, mm, deg C); the page converts.
-
-Stations with hourly snow depth (snotel, bcasws) don't measure new snow: it's estimated as the rise in depth
-between 7 am readings, counted only if depth rose at least MIN_RISE_CM and (where measured) the water content
-rose too, so sensor noise doesn't add up over a season. Settling makes this run low in big storms. Stations with
-water content but no depth sensor use the rise in water content instead (1 mm of water ~ 1 cm of snow).
-
-Usage: python snow_collector.py            the job (every 3 hours; forecasts and resort reports when due)
-       python snow_collector.py resolve    re-pick stations and elevations for every spot
-"""
+# Snow tab collector: forecasts, measured snow, resort reports and temperatures for each ski spot.
+#
+# Spots are listed in shared/snow_spots.json (read in place; the Snow tab's + button adds to it). For each
+# spot this job keeps:
+#
+#   Forecasts      Open-Meteo, at the resort's mid-mountain elevation. Live runs are stored every ~6 hours
+#                  (models best_match and ecmwf_ifs025, 16 days ahead) and never overwritten, so the history of
+#                  what was forecast for any day is kept. The first run for a spot backfills the season from
+#                  Open-Meteo's archive of past forecasts (best_match only, 0-7 days ahead).
+#   Measured       The nearest suitable station of each kind, chosen automatically (overrides in the JSON):
+#                    snotel    US West and Alaska (NRCS): hourly snow depth, water content, temperature
+#                    bcasws    British Columbia snow stations (BC River Forecast Centre): hourly, same three
+#                    cocorahs  US volunteer observers: measured new snow and depth each morning (usually in a
+#                              town, below the mountain)
+#                    eccc      Environment Canada climate stations: daily high/low, snow on ground, snowfall
+#   Resort report  OnTheSnow's copy of the resort's own report: new snow per day, base/mid/summit depth.
+#   snow-forecast  snow-forecast.com's 6-day forecast at the top, middle and bottom of each resort (their own
+#                  model), read about every 6 hours and stored only when they issue a new one (models
+#                  snowforecast_top / _mid / _bot, stamped with their issue time). Their pages give snow, rain and
+#                  temperatures for three periods a day (AM, PM, night); a ski day D is the three periods of D-1.
+#                  Page names are in snow_spots.json ("sf"); for a resort added from the tab, the job matches
+#                  the name from their site map. Their terms allow downloading for personal reference.
+#
+# Every value is filed under a "ski day" D: the snow is what fell in the 24 hours up to 7 am on D (what you ski
+# that morning, like a resort report), the day high is 9 am-4 pm on D, the night low is 4 pm the day before to
+# 9 am on D. Stored in metric (cm, mm, deg C); the page converts.
+#
+# Stations with hourly snow depth (snotel, bcasws) don't measure new snow: it's estimated as the rise in depth
+# between 7 am readings, counted only if depth rose at least MIN_RISE_CM and (where measured) the water content
+# rose too, so sensor noise doesn't add up over a season. Settling makes this run low in big storms. Stations with
+# water content but no depth sensor use the rise in water content instead (1 mm of water ~ 1 cm of snow).
+#
+# Usage: python snow_collector.py            the job (every 3 hours; forecasts and resort reports when due)
+#        python snow_collector.py resolve    re-pick stations and elevations for every spot
 
 from __future__ import annotations
 
@@ -141,8 +140,6 @@ def inch2cm(x):
 # ---------- ski-day aggregation from hourly series
 
 def ski_days(hours: list[tuple[datetime, dict]], first: date, last: date) -> dict[date, dict]:
-    """hours: (local naive datetime, values). Returns per ski day: sums over the snow window, day high,
-    night low, and the value of 'depth'/'swe' near 7 am (median of 6-8 am)."""
     by_hour = {t: v for t, v in hours}
     out = {}
     d = first
@@ -177,7 +174,6 @@ def ski_days(hours: list[tuple[datetime, dict]], first: date, last: date) -> dic
 
 
 def depth_rise(days: dict[date, dict]) -> dict[date, float | None]:
-    """New snow estimated from the rise in 7 am depth (see module doc)."""
     out = {}
     for d, v in days.items():
         prev = days.get(d - timedelta(days=1))
@@ -198,7 +194,6 @@ def depth_rise(days: dict[date, dict]) -> dict[date, float | None]:
 # ---------- spots: resolve location, elevation, time zone, stations
 
 def ots_flight(path: str) -> str:
-    """OnTheSnow pages carry their data in Next.js flight chunks; join them into one string."""
     html = get_text(f"{OTS}/{path}")
     return "".join(json.loads('"' + c + '"') for c in re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)</script>', html, re.S))
 
@@ -216,7 +211,6 @@ def ots_objects(flight: str) -> dict[str, object]:
 
 
 def ots_resort(path: str) -> tuple[dict, dict, str]:
-    """(resort object, all objects, flight text) for an OnTheSnow resort path like 'utah/alta-ski-area'."""
     flight = ots_flight(f"{path}/skireport")
     objs = ots_objects(flight)
     slug = path.split("/")[-1]
@@ -256,7 +250,6 @@ def cocorahs_rows(state: str, start: date, end: date) -> list[dict]:
 
 
 def cocorahs_stations(state: str) -> list[dict]:
-    """Stations that reported snow depth or new snow in the last 30 days (snow observers, not rain-only)."""
     today = date.today()
     seen = {}
     for r in cocorahs_rows(state, today - timedelta(days=30), today):
@@ -283,8 +276,6 @@ def eccc_stations(lat: float, lon: float) -> list[dict]:
 
 
 def snotel_live(triplet: str) -> bool:
-    """True if the station reported hourly snow depth in the last 3 days (snow courses and some
-    cooperator sites in the station list are read by hand once a month)."""
     end = date.today()
     q = (f"https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets={triplet}&elements=SNWD"
          f"&duration=HOURLY&beginDate={end - timedelta(days=3)}%2000:00&endDate={end}%2023:00")
@@ -296,8 +287,7 @@ def snotel_live(triplet: str) -> bool:
 
 
 def pick(cands: list[dict], lat: float, lon: float, mid_m: float, network: str, ok=None) -> dict | None:
-    """Nearest station, with every 100 m of elevation difference counting like 1 km of distance.
-    ok(station) can reject a candidate (no live data); the next best is tried, up to ten."""
+    """100 m of elevation difference counts like 1 km of distance."""
     ranked = []
     for c in cands:
         dk = km(lat, lon, c["lat"], c["lon"])
@@ -312,7 +302,6 @@ def pick(cands: list[dict], lat: float, lon: float, mid_m: float, network: str, 
 
 
 def resolve(db, spots: list[dict], force: bool = False) -> list[str]:
-    """Fill snow_spot_info for spots that are new (or all, with force). Returns notes."""
     have = {r[0]: r[1] for r in db.execute("SELECT spot_id, ots FROM snow_spot_info")}
     todo = [s for s in spots if force or have.get(s["id"]) != s["ots"]]
     if not todo:
@@ -421,8 +410,6 @@ def live_forecasts(db, infos: list[dict]) -> int:
 
 
 def archive_forecasts(db, info: dict, start: date, end: date) -> int:
-    """What best_match forecast for each day of [start, end], 0-7 days ahead (Open-Meteo's record of past runs).
-    Run once per spot, through today (so today has its night-before forecast)."""
     vars_ = []
     for lead in ARCHIVE_LEADS:
         sfx = "" if lead == 0 else f"_previous_day{lead}"
@@ -450,7 +437,6 @@ _sf_names: list[str] = []
 
 
 def sf_names() -> list[str]:
-    """Every resort page name on snow-forecast.com (from its site map), for resorts added from the tab."""
     if not _sf_names:
         def fetch(u):
             b = http_get(u, UA)
@@ -465,8 +451,6 @@ def sf_names() -> list[str]:
 
 
 def sf_match(spot: dict) -> str | None:
-    """Best snow-forecast page for a resort added from the tab: most shared words with its name and
-    OnTheSnow slug, checked against the state or province on the page (two "Baker" resorts exist)."""
     generic = {"resort", "mountain", "ski", "area", "the", "at", "inc", "mt", "mount"}
     words = lambda x: {w for w in re.split(r"[^a-z0-9]+", x.lower()) if w and w not in generic}
     want = words(spot["name"]) | words(spot["ots"].split("/")[1])
@@ -488,7 +472,6 @@ def sf_match(spot: dict) -> str | None:
 
 
 def sf_page(name: str, level: str) -> dict:
-    """One snow-forecast.com 6-day page: issue time, height and per-period rows."""
     from bs4 import BeautifulSoup
     html = get_text(f"{SF}/resorts/{name}/6day/{level}")
     soup = BeautifulSoup(html, "lxml")
@@ -519,8 +502,7 @@ def sf_page(name: str, level: str) -> dict:
 
 
 def sf_ski_days(periods: list[dict]) -> dict[date, dict]:
-    """Periods -> ski days. Snow and rain for day D are the three periods of D-1 (AM, PM, night: 7 am D-1
-    to 7 am D). Day high = warmest of D's AM and PM; night low = coldest of D-1's night period."""
+    """Day D's snow = the three periods of D-1 (7 am to 7 am)."""
     by_day: dict[str, list] = {}
     for p in periods:
         by_day.setdefault(p["date"], []).append(p)
@@ -551,13 +533,11 @@ def sf_ski_days(periods: list[dict]) -> dict[date, dict]:
 
 
 def sf_issued(text: str, tz: str) -> datetime:
-    """'12 pm 26 Nov 2026' in the resort's local time -> aware datetime."""
     t = datetime.strptime(re.sub(r"\s+", " ", text).strip(), "%I %p %d %b %Y")
     return t.replace(tzinfo=ZoneInfo(tz))
 
 
 def snowforecast(db, info: dict) -> tuple[int, dict]:
-    """Read the three levels for one resort; store each only if it's a new issue. Returns (rows, heights)."""
     n, heights = 0, {}
     for level in SF_LEVELS:
         page = sf_page(info["sf"], level)
@@ -619,7 +599,6 @@ def snotel(db, ids: list[str], start: date, end: date, now: str) -> int:
 
 
 def bcasws(db, ids: list[str], tzs: dict[str, str], start: date, end: date, now: str) -> int:
-    """BC posts one CSV per element with every station as a column (hourly, UTC, last ~2 months)."""
     if not ids:
         return 0
     cols: dict[str, dict] = {}
@@ -674,7 +653,7 @@ def cocorahs(db, by_state: dict[str, list[str]], start: date, end: date, now: st
 
 
 def eccc(db, ids: list[str], start: date, end: date, now: str) -> int:
-    """Daily climate data. Snowfall is per calendar day, so day D's snow is filed under ski day D+1."""
+    """Snow is per calendar day, so day D is filed under ski day D+1."""
     n = 0
     for sid in ids:
         url = (f"https://api.weather.gc.ca/collections/climate-daily/items?f=json&limit=500&CLIMATE_IDENTIFIER={sid}"

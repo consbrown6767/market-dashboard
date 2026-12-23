@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Copy the 2028 Polymarket rows out of Market Dashboard's database, into data/dev/.
-
-The dashboard's events job already archives Polymarket hourly, so this project doesn't need its
-own collector for history. The database is opened read-only. Safe to re-run: each run rebuilds
-data/dev/.
-
-Usage: python3 read_polymarket.py
-"""
+# Copy the 2028 Polymarket rows out of Market Dashboard's database, into data/dev/.
+#
+# The dashboard's events job already archives Polymarket hourly, so this project doesn't need its
+# own collector for history. The database is opened read-only. Safe to re-run: each run rebuilds
+# data/dev/.
+#
+# Usage: python3 read_polymarket.py
 
 from __future__ import annotations
 

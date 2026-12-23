@@ -1,4 +1,4 @@
-"""Tests for read_polymarket.py. They use a small fake database, never the real one."""
+# Tests for read_polymarket.py. They use a small fake database, never the real one.
 
 import json
 import sqlite3

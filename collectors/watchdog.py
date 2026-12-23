@@ -1,26 +1,25 @@
-"""Watchdog: sends a push notification to your phone when the data collection has a problem.
-
-Runs every 30 minutes (launchd, see install.sh). Read-only: it never writes to the database.
-What counts as a problem:
-  failed run     a job finished as failed / partial / stopped
-  stuck run      a job has been "running" for over 2 hours (it crashed or hung)
-  thin run       a snapshot or events run saved under half its usual number of rows
-  missed run     a job didn't run at its scheduled time (schedules are read from the launchd plists)
-  missing OI     on a weekday after 09:30, today's open interest is missing for some watchlist symbols
-  dashboard      http://127.0.0.1:8765 doesn't answer
-  disk           less than 10 GB free
-  backup         the core backup file is over 30 hours old
-
-One-off problems (a failed run) are sent once. Ongoing ones (dashboard down, missed runs) are sent
-when they start, re-sent once a day while they last, and get a "resolved" note when they clear.
-Notifications go through ntfy (https://ntfy.sh, free, no account) to the private channel name in
-~/.config/market-dashboard/alert.env; the iPhone ntfy app subscribes to it. Messages say what broke
-and when, nothing personal (no file paths). If the file is missing, a Mac notification is shown instead.
-
-Usage: watchdog.py          check and alert
-       watchdog.py dry      print what's wrong now, send nothing, change nothing
-       watchdog.py test     send a test notification
-"""
+# Watchdog: sends a push notification to your phone when the data collection has a problem.
+#
+# Runs every 30 minutes (launchd, see install.sh). Read-only: it never writes to the database.
+# What counts as a problem:
+#   failed run     a job finished as failed / partial / stopped
+#   stuck run      a job has been "running" for over 2 hours (it crashed or hung)
+#   thin run       a snapshot or events run saved under half its usual number of rows
+#   missed run     a job didn't run at its scheduled time (schedules are read from the launchd plists)
+#   missing OI     on a weekday after 09:30, today's open interest is missing for some watchlist symbols
+#   dashboard      http://127.0.0.1:8765 doesn't answer
+#   disk           less than 10 GB free
+#   backup         the core backup file is over 30 hours old
+#
+# One-off problems (a failed run) are sent once. Ongoing ones (dashboard down, missed runs) are sent
+# when they start, re-sent once a day while they last, and get a "resolved" note when they clear.
+# Notifications go through ntfy (https://ntfy.sh, free, no account) to the private channel name in
+# ~/.config/market-dashboard/alert.env; the iPhone ntfy app subscribes to it. Messages say what broke
+# and when, nothing personal (no file paths). If the file is missing, a Mac notification is shown instead.
+#
+# Usage: watchdog.py          check and alert
+#        watchdog.py dry      print what's wrong now, send nothing, change nothing
+#        watchdog.py test     send a test notification
 
 from __future__ import annotations
 
@@ -64,7 +63,6 @@ def ts(s: str) -> datetime:
 # ---------- checks
 
 def last_scheduled(entries: list[dict], before: datetime) -> datetime | None:
-    """Most recent launchd calendar time at or before `before` (looks back 8 days)."""
     best = None
     for back in range(9):
         day = (before - timedelta(days=back)).date()
@@ -92,7 +90,6 @@ def schedules() -> dict[str, list[dict]]:
 
 
 def check_runs(db, state: dict) -> tuple[list[tuple[str, str]], int]:
-    """New one-off problems among runs since the last check. Returns (problems, last run id handled)."""
     last_id = state.get("last_run_id")
     if last_id is None:  # first check: look back 6 hours instead of the whole history
         since = (now() - timedelta(hours=6)).isoformat(timespec="seconds")
@@ -123,7 +120,6 @@ def check_runs(db, state: dict) -> tuple[list[tuple[str, str]], int]:
 
 
 def check_conditions(db) -> list[tuple[str, str]]:
-    """Ongoing problems, true right now."""
     problems, t = [], now()
     for job, entries in sorted(schedules().items()):
         due = last_scheduled(entries, t - LATE_AFTER)
@@ -192,7 +188,6 @@ def notify(subject: str) -> None:
 
 
 def deliver(subject: str, body: str, urgent: bool) -> bool:
-    """Phone notification via ntfy, else a Mac notification. False if sending failed (retried next check)."""
     env = ntfy_settings()
     if env is None:
         notify(subject + " (phone alerts not set up; see README)")
@@ -279,7 +274,7 @@ def main() -> int:
         return 0
     if cmd in ("check", "dry"):
         return check(dry=cmd == "dry")
-    print(__doc__)
+    print("usage: watchdog.py          check and alert\n  watchdog.py dry      print what's wrong now, send nothing, change nothing\n  watchdog.py test     send a test notification")
     return 2
 
 

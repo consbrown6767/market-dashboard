@@ -1,4 +1,4 @@
-"""Tests for game_theory.py on small fields where the direction of the answer is known."""
+# Tests for game_theory.py on small fields where the direction of the answer is known.
 
 import unittest
 

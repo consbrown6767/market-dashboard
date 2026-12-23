@@ -1,10 +1,9 @@
-"""Nine classic published strategies against holding the market, on Kenneth French's data.
-Plan fixed before any result: docs/classic-strategies/PLAN.md. Write-up: docs/classic-strategies/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       download French's monthly sorted portfolios into ff_monthly (daily data: vol_managed.py data)
-  backtest   run the plan; results to ~/MarketData/classic_strategies/backtest-<date>.json
-"""
+# Nine classic published strategies against holding the market, on Kenneth French's data.
+# Plan fixed before any result: docs/classic-strategies/PLAN.md. Write-up: docs/classic-strategies/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       download French's monthly sorted portfolios into ff_monthly (daily data: vol_managed.py data)
+#   backtest   run the plan; results to ~/MarketData/classic_strategies/backtest-<date>.json
 
 from __future__ import annotations
 
@@ -67,7 +66,6 @@ CREATE TABLE IF NOT EXISTS ff_monthly (
 # ---------------------------------------------------------------- data
 
 def parse_monthly(text: str) -> pd.DataFrame:
-    """First table (value-weighted monthly) of a French CSV: 'YYYYMM, ...' rows; percent -> decimal."""
     header, rows, idx = None, [], []
     for ln in text.splitlines():
         cells = [c.strip() for c in ln.split(",")]
@@ -118,7 +116,6 @@ def market(db, mk: str = "us") -> tuple[pd.DataFrame, pd.DataFrame]:
 # ---------------------------------------------------------------- the nine rules
 
 def timing_returns(mo: pd.DataFrame, w: pd.Series) -> pd.Series:
-    """w in {0,1}, decided before each month. Cost on each switch."""
     w = w.dropna()
     sw = w.diff().abs().fillna(0)
     r = mo["rf"].loc[w.index] + w * mo["x"].loc[w.index] - SWITCH_COST * sw
@@ -188,7 +185,6 @@ def stats(r: pd.Series, rf: pd.Series) -> dict:
 
 
 def nw_t(x: np.ndarray, lags: int = 12) -> float:
-    """t-statistic of the mean with Newey-West standard errors (allows for streaks)."""
     x = np.asarray(x, float)
     n = len(x)
     e = x - x.mean()
@@ -199,7 +195,6 @@ def nw_t(x: np.ndarray, lags: int = 12) -> float:
 
 
 def deflated_sharpe(gap: np.ndarray, trial_srs: list[float]) -> dict:
-    """Bailey & López de Prado (2014): chance the best of N tries has a true Sharpe above zero."""
     n = len(gap)
     sr = gap.mean() / gap.std(ddof=1)
     g3 = float(pd.Series(gap).skew())
@@ -362,7 +357,7 @@ def main() -> int:
     elif cmd == "backtest":
         print(json.dumps(job_backtest(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/classic_strategies.py")
         return 1
     return 0
 

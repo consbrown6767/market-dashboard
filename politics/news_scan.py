@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Pull recent headlines about the leading candidates into data/news/latest.json.
-
-This only suggests things to look at. It never changes any odds: you decide whether a headline
-deserves a turn. Headlines are outside text, so the page escapes them and nothing here acts on them.
-
-Usage: python3 news_scan.py
-"""
+# Pull recent headlines about the leading candidates into data/news/latest.json.
+#
+# This only suggests things to look at. It never changes any odds: you decide whether a headline
+# deserves a turn. Headlines are outside text, so the page escapes them and nothing here acts on them.
+#
+# Usage: python3 news_scan.py
 
 from __future__ import annotations
 
@@ -70,7 +69,6 @@ def fetch(query: str) -> str:
 
 
 def rank(items: list) -> list:
-    """Drop repeats. Race-changing kinds go first, then the newest."""
     seen, unique = set(), []
     for item in sorted(items, key=lambda i: i["published"], reverse=True):
         key = re.sub(r"\W+", "", item["title"].lower())[:60]

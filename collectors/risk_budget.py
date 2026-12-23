@@ -1,13 +1,12 @@
-"""Risk budget model: pick a risk level, the model aims for the most return at that risk, using US
-stocks, 10-year Treasuries and T-bills. Equal risk (Asness, Frazzini & Pedersen 2012) + trend filter
-(Faber 2007) + scaling to the chosen volatility (Harvey et al. 2018). No return forecasts.
-Plan fixed before any result: docs/risk-budget/PLAN.md. Write-up: docs/risk-budget/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       10-year Treasury yields (FRED DGS10) into rates_daily (stocks: vol_managed.py data)
-  bondcheck  yearly 10-year Treasury returns from the yields, to check against known years
-  backtest   run the plan; results to ~/MarketData/risk_budget/backtest-<date>.json
-"""
+# Risk budget model: pick a risk level, the model aims for the most return at that risk, using US
+# stocks, 10-year Treasuries and T-bills. Equal risk (Asness, Frazzini & Pedersen 2012) + trend filter
+# (Faber 2007) + scaling to the chosen volatility (Harvey et al. 2018). No return forecasts.
+# Plan fixed before any result: docs/risk-budget/PLAN.md. Write-up: docs/risk-budget/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       10-year Treasury yields (FRED DGS10) into rates_daily (stocks: vol_managed.py data)
+#   bondcheck  yearly 10-year Treasury returns from the yields, to check against known years
+#   backtest   run the plan; results to ~/MarketData/risk_budget/backtest-<date>.json
 
 from __future__ import annotations
 
@@ -62,9 +61,6 @@ def job_data(db) -> tuple[str, int, str]:
 
 
 def bond_returns(db) -> pd.Series:
-    """Monthly total return of a 10-year Treasury from month-end yields: a par bond bought at last
-    month's yield (coupon = that yield, paid twice a year), priced a month later at this month's
-    yield, plus a month of coupon."""
     y = pd.read_sql("SELECT date, value FROM rates_daily WHERE series='DGS10' ORDER BY date", db,
                     index_col="date")["value"] / 100
     y.index = pd.to_datetime(y.index)
@@ -273,7 +269,7 @@ def main() -> int:
     elif cmd == "backtest":
         print(json.dumps(job_backtest(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/risk_budget.py")
         return 1
     return 0
 

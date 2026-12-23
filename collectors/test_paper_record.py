@@ -1,4 +1,4 @@
-"""Tests for the live paper record's write-first and never-edit rules (no network)."""
+# Tests for the live paper record's write-first and never-edit rules (no network).
 
 import sqlite3
 import unittest

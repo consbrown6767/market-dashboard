@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Pull past prices from the public Kalshi and Polymarket APIs into data/history/.
-
-  kalshi_hourly.jsonl   the last 14 days of hourly bid and ask, in the same format as the live
-                        collector, so clean_markets.py can read it straight in
-  daily.json            about a year of daily prices for leading candidates on both venues
-
-Safe to re-run: each run replaces these files. Only markets that are open today are included, so
-candidates who have since been removed don't appear.
-
-Usage: python3 backfill_history.py
-"""
+# Pull past prices from the public Kalshi and Polymarket APIs into data/history/.
+#
+#   kalshi_hourly.jsonl   the last 14 days of hourly bid and ask, in the same format as the live
+#                         collector, so clean_markets.py can read it straight in
+#   daily.json            about a year of daily prices for leading candidates on both venues
+#
+# Safe to re-run: each run replaces these files. Only markets that are open today are included, so
+# candidates who have since been removed don't appear.
+#
+# Usage: python3 backfill_history.py
 
 from __future__ import annotations
 
@@ -58,7 +57,6 @@ def to_iso(timestamp: int) -> str:
 
 
 def candle_quote(candle: dict) -> tuple:
-    """Closing bid and ask from one Kalshi candle, or (None, None) if either side was empty."""
     bid, ask = candle.get("yes_bid", {}).get("close_dollars"), candle.get("yes_ask", {}).get("close_dollars")
     if bid in (None, "") or ask in (None, ""):
         return None, None
@@ -73,7 +71,6 @@ def kalshi_candles(series: str, ticker: str, days: int, period: int) -> list:
 
 
 def kalshi_markets() -> list:
-    """Every open market in the four main events, with its series name."""
     rows = []
     for event_ticker in EVENTS:
         event = fetch_event(event_ticker)
@@ -104,7 +101,7 @@ def daily_points(candles: list) -> dict:
 
 
 def polymarket_points(rows: list) -> dict:
-    """One price per UTC day, the day's first: the API sends one at 00:00 and one at 12:00, plus the latest."""
+    """The API sends 00:00 and 12:00 points: keep each day's first."""
     points = {}
     for row in sorted(rows, key=lambda r: r["timestamp"]):
         points.setdefault(to_iso(row["timestamp"])[:10], round(row["price"], 4))
@@ -124,7 +121,6 @@ def polymarket_daily(market: dict) -> dict:
 
 
 def empty_venues(daily: dict) -> list:
-    """Venues without a single past price in any market. That means a broken source, not a quiet day."""
     return [venue for venue in ("kalshi", "polymarket")
             if not any(venues.get(venue) for people in daily.values() for venues in people.values())]
 

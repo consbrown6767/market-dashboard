@@ -1,27 +1,26 @@
 #!/usr/bin/env python3
-"""Turn prices into whole game worlds, so Raw, Market and Weighted are the same game.
-
-Markets price a few things: who wins, who's nominated, who announces, who controls the Senate.
-The game needs far more, such as who wins Iowa or what happens if Vance stays out. So this file
-goes through three layers, and the dashboard labels every number with the layer it came from:
-
-1. PRICE. A live market price, used as it stands.
-2. WORKED OUT. Follows from prices by probability rules alone, with no model involved:
-   - Only the leftover total is known for unlisted names, so it's shared out by raw odds.
-   - Nobody can win without being nominated, or be nominated without running.
-   - Candidate win prices must add up to the party's price, so they're scaled to it.
-   - Nominee if running = nominee / running. Kalshi's eight-way market gives House odds under
-     each White House result, which are then weighted by the party market.
-3. GAME. Everything else. The candidates' numbers are fitted until the game reproduces layers 1
-   and 2, then the game's own rules fill in the rest.
-
-Where no market says anything, as with some people's chance of running, the raw number stays
-and is labeled as having no market information. Nothing is invented for it.
-
-Only the fitted copies live here. ratings.json and raw forecasts never see any of this.
-
-Usage: run through run_all.py.
-"""
+# Turn prices into whole game worlds, so Raw, Market and Weighted are the same game.
+#
+# Markets price a few things: who wins, who's nominated, who announces, who controls the Senate.
+# The game needs far more, such as who wins Iowa or what happens if Vance stays out. So this file
+# goes through three layers, and the dashboard labels every number with the layer it came from:
+#
+# 1. PRICE. A live market price, used as it stands.
+# 2. WORKED OUT. Follows from prices by probability rules alone, with no model involved:
+#    - Only the leftover total is known for unlisted names, so it's shared out by raw odds.
+#    - Nobody can win without being nominated, or be nominated without running.
+#    - Candidate win prices must add up to the party's price, so they're scaled to it.
+#    - Nominee if running = nominee / running. Kalshi's eight-way market gives House odds under
+#      each White House result, which are then weighted by the party market.
+# 3. GAME. Everything else. The candidates' numbers are fitted until the game reproduces layers 1
+#    and 2, then the game's own rules fill in the rest.
+#
+# Where no market says anything, as with some people's chance of running, the raw number stays
+# and is labeled as having no market information. Nothing is invented for it.
+#
+# Only the fitted copies live here. ratings.json and raw forecasts never see any of this.
+#
+# Usage: run through run_all.py.
 
 from __future__ import annotations
 
@@ -60,7 +59,6 @@ def pool(raw: float, market: float, weight: float = blend.BLEND_WEIGHT) -> float
 
 
 def share_leftover(prices: dict, quoted: set, raw_odds: dict, everyone: list) -> dict:
-    """Keep every quoted price. For the rest only the total is known, so split it by raw odds."""
     kept = {c: prices.get(c, 0.0) for c in everyone if c in quoted}
     others = [c for c in everyone if c not in quoted]
     leftover = max(0.0, 1 - sum(kept.values()))
@@ -70,7 +68,6 @@ def share_leftover(prices: dict, quoted: set, raw_odds: dict, everyone: list) ->
 
 
 def win_targets(prices: dict, quoted: set, nominee: dict, raw: dict, party_d: float, parties: dict) -> dict:
-    """Win odds that add up to the party's odds and never exceed the nominee odds."""
     wins = {}
     for c, nominated in nominee.items():
         raw_nominee = raw["nominee_d" if parties[c] == "D" else "nominee_r"].get(c, 0)
@@ -87,9 +84,7 @@ def win_targets(prices: dict, quoted: set, nominee: dict, raw: dict, party_d: fl
 
 
 def house_from_power(power: dict, party_d: float) -> float | None:
-    """House control from Kalshi's eight-way market. Its own White House total runs well above the
-    party market, so only its House odds under each White House result are used, then weighted
-    by the party market: P(House) = P(D) P(House | D) + P(R) P(House | R)."""
+    """Kalshi's White House total runs high, so only its House odds are used."""
     labels = {key: power.get(label) for key, label in house.POWER_LABELS.items()}
     if not power or any(v is None for v in labels.values()):
         return None
@@ -102,7 +97,6 @@ def house_from_power(power: dict, party_d: float) -> float | None:
 
 
 def power_president(power: dict) -> float | None:
-    """The chance of a Democratic president that Kalshi's eight-way market adds up to."""
     labels = {key: power.get(label) for key, label in house.POWER_LABELS.items()}
     if not power or any(v is None for v in labels.values()):
         return None
@@ -133,7 +127,6 @@ def market_targets(game: Game, raw: dict, tables: dict, views: dict, run_prices:
 
 
 def weighted_targets(game: Game, raw: dict, market: dict, raw_senate: float, raw_house: float) -> dict:
-    """The same log-odds blend the dashboard uses, then the same rules as the market world."""
     parties = {c.id: c.party for c in game.candidates}
     party_d = pool(raw["party"]["D"], market["party_d"])
     nominee = {m: blend.blend_odds(raw[m], market[m]) for m in ("nominee_d", "nominee_r")}
@@ -148,7 +141,6 @@ def weighted_targets(game: Game, raw: dict, market: dict, raw_senate: float, raw
 
 
 def fit_step(game: Game, result: dict, targets: dict, damp: float, runs: int) -> Game:
-    """Nudge every candidate toward the targets, then let the mood carry the party total."""
     tiny = 0.5 / runs
     changes, general_moves = {}, {"D": {}, "R": {}}
     for c in game.candidates:
@@ -184,7 +176,6 @@ def fit_game(game: Game, targets: dict, rounds: int = FIT_ROUNDS, runs: int = FI
 
 
 def solve_shift(measure, target: float, low: float = -15.0, high: float = 15.0, steps: int = 10) -> float:
-    """The points to add so that measure(points), which rises with points, reaches the target."""
     for _ in range(steps):
         middle = (low + high) / 2
         low, high = (middle, high) if measure(middle) < target else (low, middle)
@@ -192,7 +183,6 @@ def solve_shift(measure, target: float, low: float = -15.0, high: float = 15.0, 
 
 
 def down_ballot(result: dict, targets: dict) -> dict:
-    """One shift each for the Senate and House, so both reproduce their odds."""
     seat_map, draws = senate.load_map(), result["draws"]
     short = draws[:6000]
     senate_shift = 0.0
@@ -211,7 +201,6 @@ def people(game: Game) -> dict:
 
 
 def fit_report(result: dict, targets: dict, ballot: dict) -> dict:
-    """How closely the fitted game reproduces its targets, on a seed it wasn't fitted on."""
     worst = {}
     for market in ("nominee_d", "nominee_r", "winner"):
         worst[market] = max(abs(result[market].get(c, 0) - p) for c, p in targets[market].items())

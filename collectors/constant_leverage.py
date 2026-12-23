@@ -1,10 +1,9 @@
-"""Constant leverage (Ayres & Nalebuff; Kelly): always hold a fixed multiple of the US market.
-Plan fixed before any result: docs/constant-leverage/PLAN.md. Write-up: docs/constant-leverage/README.md.
-
-Commands (run with ~/MarketData/.venv/bin/python from collectors/):
-  data       Yahoo dividend-adjusted UPRO into index_daily (UPRO_ADJ); SSO_ADJ and SPY_ADJ already stored
-  backtest   run the plan; results to ~/MarketData/constant_leverage/backtest-<date>.json
-"""
+# Constant leverage (Ayres & Nalebuff; Kelly): always hold a fixed multiple of the US market.
+# Plan fixed before any result: docs/constant-leverage/PLAN.md. Write-up: docs/constant-leverage/README.md.
+#
+# Commands (run with ~/MarketData/.venv/bin/python from collectors/):
+#   data       Yahoo dividend-adjusted UPRO into index_daily (UPRO_ADJ); SSO_ADJ and SPY_ADJ already stored
+#   backtest   run the plan; results to ~/MarketData/constant_leverage/backtest-<date>.json
 
 from __future__ import annotations
 
@@ -51,7 +50,6 @@ def daily_reset(d: pd.DataFrame, L: float) -> pd.Series:
 
 
 def monthly_reset(d: pd.DataFrame, L: float) -> tuple[pd.Series, bool]:
-    """Set to L at each month's start, drift within the month. Returns monthly returns, wiped-out flag."""
     Rm = 1 + d["ex"] + d["rf"]
     debt_g = 1 + d["rf"] + SPREAD / 252
     out, wiped = {}, False
@@ -86,7 +84,6 @@ def stretches(a: pd.Series, b: pd.Series, years: range, n: int) -> dict:
 
 
 def saver(rs: list[pd.Series], y: int) -> float:
-    """$1 at the start of every month for 40 years; rs gives the return series for years 1-20 and 21-40."""
     months = pd.period_range(f"{y}-01", f"{y + 39}-12", freq="M")
     W = 0.0
     for i, m in enumerate(months):
@@ -180,7 +177,7 @@ def main() -> int:
     elif cmd == "backtest":
         print(json.dumps(job_backtest(db), indent=1, default=str))
     else:
-        print(__doc__)
+        print("usage: see the comment at the top of collectors/constant_leverage.py")
         return 1
     return 0
 

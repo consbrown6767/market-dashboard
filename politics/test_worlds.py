@@ -1,4 +1,4 @@
-"""Tests for worlds.py: gap-filling rules, and whether a fitted world is still the same game."""
+# Tests for worlds.py: gap-filling rules, and whether a fitted world is still the same game.
 
 import unittest
 
